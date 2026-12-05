@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-git-sieve",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Review an agent's changes by staging what you approve, with unstaged and staged changes side by side, from the keyboard.",
   "keywords": [
@@ -61,6 +61,10 @@
     "host": "./src/host/entry.ts"
   },
   "bbMarketplace": {
-    "category": "code-and-reviews"
+    "category": "code-and-reviews",
+    "screenshots": [
+      "./screenshots/review.png",
+      "./screenshots/commit.png"
+    ]
   }
 }
