@@ -197,7 +197,8 @@ export function ChangeList({
   }
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-col">
+    // Fills its pane, so that a click below the last row lands on the list and keeps the focus in it.
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-8 shrink-0 items-center gap-2 overflow-hidden px-2 text-xs font-semibold text-foreground">
         {/* The header marks the list that the diff pane shows, since that list may have no rows to highlight. */}
         {/* Out of the Tab order, since the lists handle Tab themselves. */}
