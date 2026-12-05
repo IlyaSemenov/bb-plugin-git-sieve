@@ -2,7 +2,7 @@
   "name": "bb-plugin-git-sieve",
   "version": "0.1.1",
   "private": true,
-  "description": "Review an agent's changes by staging what you approve, with unstaged and staged changes side by side, from the keyboard.",
+  "description": "Plugin for the bb agentic IDE: review your agent's changes as it works, stage what you approve with a keypress, and see what's left to review.",
   "keywords": [
     "bb-plugin",
     "code-review",
@@ -52,7 +52,7 @@
   },
   "bb": {
     "name": "Git Sieve",
-    "description": "Review an agent's changes by staging what you approve, with unstaged and staged changes side by side, from the keyboard.",
+    "description": "Review your agent's changes as it works. Stage what you approve with a keypress and see what's left to review.",
     "branding": {
       "icon": "Filter"
     },

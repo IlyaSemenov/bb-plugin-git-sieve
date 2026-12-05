@@ -1,21 +1,31 @@
 # Git Sieve for bb
 
-Review what an agent changed in a [bb](https://getbb.app) thread before you commit it: Git Sieve shows the unstaged and staged changes of the thread's workspace side by side, with the diff of the selected file or directory below them.
+Git Sieve is a keyboard-first code review plugin for [bb](https://getbb.app), an agentic IDE for running coding agents.
+Review your agent's changes as it works, right alongside the conversation: stage what you approve with a keypress, and see what still needs review.
+
+![Git Sieve beside a thread: the Unstaged and Staged lists above the diff of the selected file](screenshots/review.png)
+
+Staged means approved, and Unstaged shows what is left to review.
+Unlike marking a file as viewed, staging keeps a copy of the file as you staged it: when the agent edits it again, Unstaged shows only what changed since then.
+When something needs work, ask the agent to fix it, and review the updated diff.
+Ask the agent not to stage or commit on its own, or its changes skip your review.
 
 ## Install
 
 ```sh
-bb plugin install git:https://github.com/IlyaSemenov/bb-plugin-git-sieve.git@^0.1.0
+bb plugin install git-sieve
 ```
 
+Or install it from its page on the [bb plugin marketplace](https://getbb.app/marketplace/git-sieve).
+
 Git Sieve requires bb 0.51 or newer.
-It works with threads on remote machines too: git runs on the machine that holds the thread's workspace.
+It works with threads on remote machines too: Git runs on the machine that holds the thread's workspace.
 
 ## Usage
 
 Press <kbd>⌘G</kbd> (<kbd>Ctrl+G</kbd> on Windows and Linux) in a thread to open the Git Sieve tab of its side panel, or click its funnel icon in the tab strip.
 Press the shortcut again to move the focus to the lists, or to the commit panel while it is open, or to close the side panel when a list already has the focus.
-The tab appears in every thread whose workspace is a git repository.
+The tab appears in every thread whose workspace is a Git repository.
 To use another shortcut, rebind "Git Sieve: toggle" in Settings → Keyboard.
 
 The tab has these parts:
