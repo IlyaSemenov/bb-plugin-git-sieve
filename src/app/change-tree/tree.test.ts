@@ -117,7 +117,7 @@ describe("findSelectedIndex", () => {
       return rows[findSelectedIndex(rows, key)]?.node.key
     }
 
-    test("selects the row that the tree places after it", () => {
+    test("selects the file that the tree places after it", () => {
       expect(findReplacement(["dir/a.txt", "b.txt", "d.txt"], "f:c.txt")).toBe("f:d.txt")
       expect(findReplacement(["dir/a.txt", "b.txt"], "f:a.txt")).toBe("f:b.txt")
     })
@@ -128,12 +128,32 @@ describe("findSelectedIndex", () => {
 
     test("selects a directory's contents before the files beside it", () => {
       expect(findReplacement(["p/q", "r"], "f:p")).toBe("f:r")
-      expect(findReplacement(["p/q", "r"], "d:o")).toBe("d:p")
-      expect(findReplacement(["a/b/c.txt", "d.txt"], "d:a")).toBe("d:a/b")
+      expect(findReplacement(["p/q", "r"], "d:o")).toBe("f:p/q")
+      expect(findReplacement(["a/b/c.txt", "d.txt"], "d:a")).toBe("f:a/b/c.txt")
     })
 
-    test("selects the last row when the tree places none after it", () => {
+    test("passes over a directory to its first file", () => {
+      expect(findReplacement(["app/sieve/tab.tsx", "app/copy.ts"], "f:app/change/tree.ts")).toBe(
+        "f:app/sieve/tab.tsx",
+      )
+    })
+
+    test("selects the last file when the tree places none after it", () => {
       expect(findReplacement(["a.txt", "b.txt"], "f:c.txt")).toBe("f:b.txt")
+      const rows = toVisibleRows(
+        buildChangeTree(["p/a.txt", "q/b.txt"].map(modified)),
+        new Set(["d:q"]),
+      )
+      expect(rows[findSelectedIndex(rows, "f:p/z.txt")]?.node.key).toBe("f:p/a.txt")
+    })
+
+    test("selects the next or last directory when collapsed directories hide every file", () => {
+      const rows = toVisibleRows(
+        buildChangeTree(["a/x", "b/y", "c/z"].map(modified)),
+        new Set(["d:a", "d:b", "d:c"]),
+      )
+      expect(rows[findSelectedIndex(rows, "f:a/w")]?.node.key).toBe("d:b")
+      expect(rows[findSelectedIndex(rows, "f:d")]?.node.key).toBe("d:c")
     })
   })
 

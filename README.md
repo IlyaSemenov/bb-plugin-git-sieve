@@ -56,7 +56,7 @@ The entry whose diff shows is highlighted in blue while its list has the focus, 
 - <kbd>←</kbd> <kbd>→</kbd> collapse or expand the selected directory; <kbd>←</kbd> on a file or a collapsed directory selects its parent directory, and <kbd>→</kbd> on an expanded directory selects its first entry.
 - <kbd>Tab</kbd> moves the focus between Unstaged and Staged; a click on a list's title focuses that list.
 - <kbd>Enter</kbd> stages the selected file or directory in Unstaged, or unstages it in Staged; a double click on a file does the same.
-  The selection falls to the entry after it, or to the last entry at the end of the list.
+  The selection falls to the next file, or to the last file when none follows.
   When Git Sieve cannot move the whole selection, such as a nested repository or a submodule whose only change is uncommitted work inside it, it changes nothing and says why.
   Unstaging a deleted file that a directory replaced also unstages that directory's staged files, as `git reset` does.
 - <kbd>Shift+Enter</kbd> in a list with entries does the same for all changes on its side, including any that appeared after the list last updated.

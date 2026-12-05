@@ -161,18 +161,20 @@ export function toVisibleRows(tree: readonly TreeNode[], collapsed: ReadonlySet<
  * Finds the index of the selected row, or -1 when there are no rows.
  *
  * Without a selection it is the first file.
- * When the selected row is gone, such as a file that got staged, it is the first row that the tree places after it, or the last row when none is; the index of the row would skip one when its parent directory is gone too.
+ * When the selected row is gone, such as a file that got staged, it is the first file that the tree places after it, or the last file when none is; the index of the row would skip one when its parent directory is gone too.
+ * It passes over directories, so that a review goes on file by file; only when collapsed directories hide every file does it fall to the next directory, or the last one when none follows.
  */
 export function findSelectedIndex(rows: readonly TreeRow[], selection: string | null) {
   if (rows.length === 0) return -1
-  if (selection === null)
-    return Math.max(
-      0,
-      rows.findIndex(({ node }) => node.kind === "file"),
-    )
+  const isFile = ({ node }: TreeRow) => node.kind === "file"
+  if (selection === null) return Math.max(0, rows.findIndex(isFile))
   const index = rows.findIndex(({ node }) => node.key === selection)
   if (index !== -1) return index
-  const next = rows.findIndex(({ node }) => compareTreeOrder(node.key, selection) > 0)
+  const isAfter = ({ node }: TreeRow) => compareTreeOrder(node.key, selection) > 0
+  const nextFile = rows.findIndex(row => isFile(row) && isAfter(row))
+  if (nextFile !== -1) return nextFile
+  for (let last = rows.length - 1; last >= 0; last--) if (isFile(rows[last]!)) return last
+  const next = rows.findIndex(isAfter)
   return next === -1 ? rows.length - 1 : next
 }
 
