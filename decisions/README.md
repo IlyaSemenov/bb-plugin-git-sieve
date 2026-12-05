@@ -1,0 +1,37 @@
+# Decisions
+
+Trade-offs between designs of bb-plugin-git-sieve: what each decision chose, the alternatives it weighed, their costs, and the other projects that chose an alternative.
+
+## Commit
+
+- [Committing with git on the host](commit/host-commit.md): `git commit` of the index through the plugin's host entry, rather than bb's `environments.commit`, which stages everything first.
+- [Keeping commit drafts in the browser](commit/draft-storage.md): the browser's local storage, one key for each thread and environment, rather than memory alone or the plugin's storage on the bb server.
+
+## Preferences
+
+- [Keeping the view preferences in the browser](preferences/browser-storage.md): the browser's local storage, shared by every Sieve tab, rather than the plugin's storage on the bb server.
+
+## Preview
+
+- [Checking the working files that Open needs](preview/working-file-checks.md): resolving every path of a response as bb's preview does, rather than only the paths that the status suggests may lack a file.
+
+## Refresh
+
+- [Live refresh from bb's workspace events](refresh/live-refresh.md): bb's events, with an optional periodic refresh for paths its watcher skips, rather than a watcher of the plugin's own.
+
+## Staging
+
+- [Moving changes with single git commands](staging/single-git-commands.md): `git update-index` on the literal paths to stage and `git reset` to unstage, as a terminal would, rather than a locked copy of the index.
+
+## UI
+
+- [Sizing the diff's text](ui/diff-font-size.md): bb's diff renderer's own CSS custom properties, which the SDK does not offer, rather than no zoom or a zoom of the whole pane.
+- [Showing bb's tooltips](ui/bb-tooltips.md): bb's tooltip component, vendored from its plugin registry, rather than the browser's `title` tooltips or a tooltip of the plugin's own.
+
+## Writing a decision
+
+- Write each decision in a file of its own under its topic directory, such as `decisions/git/`, and list it in that topic's section of this index, above this one; add a topic only when none fits.
+- Write in it the chosen design, the alternatives it weighs, and their costs.
+- Mention another project only when its design is an alternative that the decision weighs.
+- Add readable code examples where they make the designs easier to compare.
+- In a comment beside the code of a decision, state its reason in one clause; do not link the decision from the code.

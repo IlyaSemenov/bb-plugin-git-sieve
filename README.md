@@ -1,0 +1,80 @@
+# Git Sieve for bb
+
+Review what an agent changed in a [bb](https://getbb.app) thread before you commit it: Git Sieve shows the unstaged and staged changes of the thread's workspace side by side, with the diff of the selected file or directory below them.
+
+## Install
+
+```sh
+bb plugin install git:https://github.com/IlyaSemenov/bb-plugin-git-sieve.git@^0.1.0
+```
+
+Git Sieve requires bb 0.51 or newer.
+It works with threads on remote machines too: git runs on the machine that holds the thread's workspace.
+
+## Usage
+
+Press <kbd>⌘G</kbd> (<kbd>Ctrl+G</kbd> on Windows and Linux) in a thread to open the Git Sieve tab of its side panel, or click its funnel icon in the tab strip.
+Press the shortcut again to move the focus to the lists, or to the commit panel while it is open, or to close the side panel when a list already has the focus.
+The tab appears in every thread whose workspace is a git repository.
+To use another shortcut, rebind "Git Sieve: toggle" in Settings → Keyboard.
+
+The tab has these parts:
+
+- **Unstaged**, top left: the changes in the working tree, including untracked files.
+- **Staged**, top right: the changes in the index.
+  Drag the border between the lists to resize them, or double-click it to split them evenly.
+- **Bar** between the lists and the diff: drag it to resize them, or double-click it to restore their sizes.
+  Its buttons on the left toggle line wrapping, the side-by-side view, and line numbers of the diff, and make the diff's text smaller or larger.
+  Its Commit… button on the right, under the Staged list, opens the [commit panel](#commit).
+- **Diff**, bottom: the changes of the highlighted file or directory, each file under its path; click the path to copy it, or the Open icon beside it to open the file in a tab.
+
+Git Sieve remembers the sizes and the diff view in this browser or app, for all threads.
+
+The lists and the diff follow the workspace as files change.
+bb does not watch some paths, such as `node_modules/` and `.cache/`: an edit of a tracked file there shows when the tab opens or something else changes.
+Turn on periodic refresh in [Settings](#settings) to check for these edits every 10 seconds while the tab is open.
+A partly staged file appears in both lists, and each list shows its own part of the change.
+Select a directory in Unstaged to see its unstaged changes, or in Staged to see its staged changes.
+
+The Unstaged list takes the focus when the tab first opens in a thread, with its first file selected.
+Until you reload bb, reopening the tab returns the focus to the list you last used in that thread.
+If the entry you selected is still listed, it stays selected.
+The entry whose diff shows is highlighted in blue while its list has the focus, and in gray while not.
+
+- <kbd>↑</kbd> <kbd>↓</kbd> select the previous or next entry.
+- <kbd>Home</kbd> <kbd>End</kbd> select the first or last entry.
+- <kbd>←</kbd> <kbd>→</kbd> collapse or expand the selected directory; <kbd>←</kbd> on a file or a collapsed directory selects its parent directory, and <kbd>→</kbd> on an expanded directory selects its first entry.
+- <kbd>Tab</kbd> moves the focus between Unstaged and Staged; a click on a list's title focuses that list.
+- <kbd>Enter</kbd> stages the selected file or directory in Unstaged, or unstages it in Staged; a double click on a file does the same.
+  The selection falls to the entry after it, or to the last entry at the end of the list.
+  When Git Sieve cannot move the whole selection, such as a nested repository or a submodule whose only change is uncommitted work inside it, it changes nothing and says why.
+  Unstaging a deleted file that a directory replaced also unstages that directory's staged files, as `git reset` does.
+- <kbd>O</kbd> opens the file as it is in the working tree, in a tab, even from Staged; a deleted file, a submodule, or a file outside the thread's workspace has nothing to open.
+- <kbd>C</kbd> copies the path of the selected file.
+- <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux) opens the [commit panel](#commit).
+- <kbd>W</kbd>, <kbd>U</kbd>, and <kbd>L</kbd> toggle line wrapping, the side-by-side view, and line numbers of the diff.
+- <kbd>-</kbd> and <kbd>=</kbd> make the diff's text smaller and larger, and <kbd>0</kbd> restores its size.
+- <kbd>Esc</kbd> moves the focus to the thread's message box.
+- <kbd>Space</kbd> and <kbd>Page Down</kbd> scroll the diff down by a page, <kbd>Shift+Space</kbd> and <kbd>Page Up</kbd> up.
+
+## Commit
+
+Press <kbd>⌘Enter</kbd> in a list, or click Commit… on the bar, to commit the staged changes: the Unstaged list stays out of the commit.
+The commit panel takes the place of the diff, below the lists, and the bar shows its title, such as Commit 3 staged files.
+
+- Write the subject and press <kbd>Enter</kbd> to commit, or press <kbd>Tab</kbd> to write a description too and commit with <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux).
+- Turn on **Amend last commit**, which shows once the repository has a commit, to replace the last commit with the staged changes and the message; with an empty message, it fills in the last commit's message, so you can amend the message alone with nothing staged.
+  If another commit becomes the last one, such as one the agent makes, Amend turns off and the panel says so: turn it on again to amend the new one.
+- <kbd>Esc</kbd> or Cancel on the bar, in place of Commit…, closes the panel and keeps what you wrote for the next time you open it.
+- Each thread keeps its own draft in this browser or bb app, so it outlives a reload of bb; edits that the browser could not save are lost on reload.
+
+The repository's hooks run as they do for `git commit` in a terminal.
+When git refuses the commit, such as when a hook fails, the panel shows git's output and keeps your message.
+The bar says Committed or Amended for a few seconds.
+If the panel loses contact with bb while committing, check the repository before you try again: the commit may have been made.
+
+## Settings
+
+Find these in Settings → Plugins → Git Sieve.
+
+- **Refresh every 10 seconds while the tab shows**, off by default: picks up edits under paths that bb does not watch while the tab stays open, at the cost of running git every 10 seconds even when nothing changed.

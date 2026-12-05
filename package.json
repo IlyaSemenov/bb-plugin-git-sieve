@@ -1,0 +1,66 @@
+{
+  "name": "bb-plugin-git-sieve",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Review an agent's changes by staging what you approve, with unstaged and staged changes side by side, from the keyboard.",
+  "keywords": [
+    "bb-plugin",
+    "code-review",
+    "diff",
+    "git",
+    "staging"
+  ],
+  "homepage": "https://github.com/IlyaSemenov/bb-plugin-git-sieve#readme",
+  "bugs": "https://github.com/IlyaSemenov/bb-plugin-git-sieve/issues",
+  "license": "MIT",
+  "author": "Ilya Semenov",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IlyaSemenov/bb-plugin-git-sieve.git"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "bb plugin build",
+    "dev": "bb plugin dev",
+    "lint": "oxlint --fix && oxfmt",
+    "lint:check": "oxlint && oxfmt --check",
+    "prepare": "lefthook install",
+    "test": "vitest run",
+    "types": "tsc"
+  },
+  "dependencies": {
+    "@get-bb/plugin-sdk": "0.6.216",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ilyasemenov/oxc-config": "^0.1.3",
+    "@radix-ui/react-tooltip": "^1.4.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "hono": "^4.13.23",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "bb": ">=0.51",
+    "bbPluginSdk": ">=0.6.216"
+  },
+  "bb": {
+    "name": "Git Sieve",
+    "description": "Review an agent's changes by staging what you approve, with unstaged and staged changes side by side, from the keyboard.",
+    "branding": {
+      "icon": "Filter"
+    },
+    "server": "./src/server/entry.ts",
+    "app": "./src/app/entry.tsx",
+    "host": "./src/host/entry.ts"
+  },
+  "bbMarketplace": {
+    "category": "code-and-reviews"
+  }
+}

@@ -1,0 +1,411 @@
+// The Git Sieve tab of a thread's side panel.
+
+import {
+  experimental_showErrorToast,
+  experimental_useRpcMutation,
+  experimental_useRpcQuery,
+  experimental_useTabVisible,
+  type ExperimentalPanelController,
+  type ExperimentalPanelTabs,
+  type ExperimentalTabReference,
+  type ExperimentalThreadTabProps,
+  useComposer,
+} from "@get-bb/plugin-sdk/app"
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+
+import type { Side } from "../../contracts/changes"
+import { serverContract } from "../../contracts/server"
+import { ChangeList } from "../change-tree/list"
+import {
+  buildChangeTree,
+  findSelectedIndex,
+  initialTreeState,
+  pinSelection,
+  toSelectedPath,
+  toVisibleRows,
+  type TreeState,
+} from "../change-tree/tree"
+import { type CommitDraft, toCommitTitle, toDraftMessage } from "../commit/draft"
+import { CommitPanel } from "../commit/panel"
+import { dropStaleCommitAmend, runCommit, updateCommitState, useCommitState } from "../commit/store"
+import { useCopyPath } from "../copy-path"
+import { DiffPane } from "../diff-pane"
+import { useFileOpener } from "../open-file"
+import { toggleDiffView, usePreferences, zoomDiff } from "../preferences"
+
+import { SieveBar, toGridRows } from "./bar"
+import { focusElement, toSieveRootProps, useSieveFocusTarget } from "./focus"
+import { ListsSplitter, toGridColumns } from "./lists-splitter"
+
+/** The id bb derives for this plugin from its package name. */
+const pluginId = "git-sieve"
+
+/** The Git Sieve tab of a thread: fixed, so bb shows it as an icon with the title as its tooltip, like bb's built-in Diff tab. */
+export const sieveTabRef = {
+  id: "sieve",
+  context: { kind: "thread" },
+  availability: "fixed",
+} as const satisfies ExperimentalTabReference
+
+/** The Git Sieve tab among the side panel's tabs, which lists it only where the tab's `useVisible` shows it. */
+function findSieveTab({ tabs }: ExperimentalPanelTabs) {
+  return tabs.find(
+    ({ detail }) =>
+      detail.kind === "plugin" && detail.pluginId === pluginId && detail.tab.id === sieveTabRef.id,
+  )
+}
+
+/** Whether the side panel lists the Git Sieve tab. */
+export function isSieveTabListed(panel: ExperimentalPanelController) {
+  return findSieveTab(panel.getTabs()) !== undefined
+}
+
+/** Whether the side panel shows the Git Sieve tab: open, with the tab selected. */
+export function isSieveTabShowing(panel: ExperimentalPanelController) {
+  const tabs = panel.getTabs()
+  return tabs.open && tabs.selectedKey !== null && findSieveTab(tabs)?.key === tabs.selectedKey
+}
+
+/** The contents of the Git Sieve tab. */
+export function SieveTab({ threadId, environment }: ExperimentalThreadTabProps) {
+  const isVisible = experimental_useTabVisible()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const focusListRef = useRef<(() => boolean) | null>(null)
+  // In a thread's panel, the thread's composer.
+  const composer = useComposer()
+  // The active list takes the focus, or the tab itself when it shows a message instead of the lists.
+  const focus = useCallback(
+    () => focusListRef.current?.() === true || focusElement(rootRef.current),
+    [],
+  )
+  useSieveFocusTarget(threadId, isVisible, focus)
+  useEffect(() => {
+    if (!isVisible) return
+    const frame = requestAnimationFrame(() => focus())
+    return () => cancelAnimationFrame(frame)
+  }, [isVisible, focus])
+  return (
+    <div
+      ref={rootRef}
+      {...toSieveRootProps(threadId)}
+      tabIndex={-1}
+      className="h-full min-h-0 outline-none"
+    >
+      {environment === null ? (
+        <p className="p-3 text-xs text-muted-foreground">The thread has no environment.</p>
+      ) : (
+        // A key, so that another thread or environment starts from its own remembered review.
+        <Sieve
+          key={toReviewKey(threadId, environment.id)}
+          reviewKey={toReviewKey(threadId, environment.id)}
+          environmentId={environment.id}
+          focusListRef={focusListRef}
+          onEscape={() => composer.focus()}
+        />
+      )}
+    </div>
+  )
+}
+
+const initialStates: Record<Side, TreeState> = {
+  unstaged: initialTreeState,
+  staged: initialTreeState,
+}
+
+/** Where the review of a thread's environment stands: kept for the app session, so that the tab returns to it when it mounts again. */
+interface Review {
+  activeSide: Side
+  states: Record<Side, TreeState>
+}
+
+/** The key of the review of `environmentId` in `threadId`: each thread keeps its own, even in a shared environment. */
+function toReviewKey(threadId: string, environmentId: string) {
+  return `${threadId}:${environmentId}`
+}
+
+/** The reviews by thread and environment, for the tabs that have shown in this app session. */
+const reviews = new Map<string, Review>()
+
+/** The fraction of the diff pane's height that Space and Page Down scroll, keeping a few lines of context. */
+const diffPageFraction = 0.9
+
+/** How long the bar shows the commit that was just made. */
+const commitNoticeMs = 6000
+
+/** The Unstaged and Staged lists side by side, with the diff of the active list's selection below them. */
+function Sieve({
+  reviewKey,
+  environmentId,
+  focusListRef,
+  onEscape,
+}: {
+  /** The key of the review in `reviews`, from {@link toReviewKey}. */
+  reviewKey: string
+  environmentId: string
+  /** Set to a function that focuses the active list, or the commit panel while it is open, and returns whether it took the focus. */
+  focusListRef: RefObject<(() => boolean) | null>
+  /** Called on Esc in a list. */
+  onEscape(): void
+}) {
+  const isVisible = experimental_useTabVisible()
+  const status = experimental_useRpcQuery({
+    contract: serverContract,
+    method: "status",
+    input: { environmentId },
+    enabled: isVisible,
+  })
+  const move = experimental_useRpcMutation({ contract: serverContract, method: "move" })
+  // The first opening selects the first unstaged file, which the pinning below pins.
+  const [activeSide, setActiveSide] = useState<Side>(
+    () => reviews.get(reviewKey)?.activeSide ?? "unstaged",
+  )
+  const [states, setStates] = useState(() => reviews.get(reviewKey)?.states ?? initialStates)
+  useEffect(() => {
+    reviews.set(reviewKey, { activeSide, states })
+  }, [reviewKey, activeSide, states])
+  const lastCommit = experimental_useRpcQuery({
+    contract: serverContract,
+    method: "lastCommit",
+    input: { environmentId },
+    enabled: isVisible,
+  })
+  const last = lastCommit.data?.outcome === "available" ? lastCommit.data.commit : null
+  const commit = experimental_useRpcMutation({ contract: serverContract, method: "commit" })
+  const commitState = useCommitState(reviewKey)
+  const { notice } = commitState
+  const isCommitOpen = commitState.isOpen
+  // An amend that the user chose stays with its commit: when another one becomes the last, the amend turns off and the user chooses again.
+  const isLastLoaded = lastCommit.data !== undefined
+  useEffect(() => {
+    if (!isLastLoaded) return
+    dropStaleCommitAmend(reviewKey, last)
+  }, [reviewKey, isLastLoaded, last, commitState.draft, commitState.isCommitting])
+  useEffect(() => {
+    if (notice === null) return
+    // Clears only this notice, not one of a later commit.
+    const timer = setTimeout(
+      () =>
+        updateCommitState(reviewKey, state => (state.notice === notice ? { notice: null } : {})),
+      commitNoticeMs,
+    )
+    return () => clearTimeout(timer)
+  }, [reviewKey, notice])
+  const unstagedRef = useRef<HTMLDivElement>(null)
+  const stagedRef = useRef<HTMLDivElement>(null)
+  const listRefs = { unstaged: unstagedRef, staged: stagedRef }
+  const diffRef = useRef<HTMLDivElement>(null)
+  const layoutRef = useRef<HTMLDivElement>(null)
+  const preferences = usePreferences()
+
+  const changes = status.data?.outcome === "available" ? status.data : null
+  const opener = useFileOpener(environmentId, changes?.workspacePrefix ?? null)
+  const copyPath = useCopyPath()
+  const unstagedTree = useMemo(() => buildChangeTree(changes?.unstaged ?? []), [changes?.unstaged])
+  const stagedTree = useMemo(() => buildChangeTree(changes?.staged ?? []), [changes?.staged])
+  const unstagedRows = useMemo(
+    () => toVisibleRows(unstagedTree, states.unstaged.collapsed),
+    [unstagedTree, states.unstaged.collapsed],
+  )
+  const stagedRows = useMemo(
+    () => toVisibleRows(stagedTree, states.staged.collapsed),
+    [stagedTree, states.staged.collapsed],
+  )
+  const rows = { unstaged: unstagedRows, staged: stagedRows }
+  const selectedIndexes = {
+    unstaged: findSelectedIndex(unstagedRows, states.unstaged.selection),
+    staged: findSelectedIndex(stagedRows, states.staged.selection),
+  }
+
+  const activeSideRef = useRef(activeSide)
+  useEffect(() => {
+    activeSideRef.current = activeSide
+  }, [activeSide])
+  const isCommitOpenRef = useRef(isCommitOpen)
+  const focusCommitPanel = useCallback(
+    () => focusElement(layoutRef.current?.querySelector("[role=dialog] input") ?? null),
+    [],
+  )
+  const focusActiveList = useCallback(
+    () => focusElement((activeSideRef.current === "unstaged" ? unstagedRef : stagedRef).current),
+    [],
+  )
+  useEffect(() => {
+    // The open commit panel takes the focus, since it is what the user writes in.
+    focusListRef.current = () => (isCommitOpenRef.current ? focusCommitPanel() : focusActiveList())
+    return () => {
+      focusListRef.current = null
+    }
+  }, [focusListRef, focusActiveList, focusCommitPanel])
+  useEffect(() => {
+    const wasOpen = isCommitOpenRef.current
+    isCommitOpenRef.current = isCommitOpen
+    // The panel that had the focus is gone, so the list takes it back.
+    if (wasOpen && !isCommitOpen) focusActiveList()
+  }, [isCommitOpen, focusActiveList])
+
+  // Keeps each selection on the row it shows, so that the next refresh of the changes starts from it.
+  useEffect(() => {
+    setStates(current => {
+      const unstaged = pinSelection(unstagedRows, current.unstaged)
+      const staged = pinSelection(stagedRows, current.staged)
+      return unstaged === current.unstaged && staged === current.staged
+        ? current
+        : { unstaged, staged }
+    })
+  }, [unstagedRows, stagedRows])
+
+  if (status.data?.outcome === "not_applicable") {
+    return <p className="p-3 text-xs text-muted-foreground">{status.data.message}</p>
+  }
+
+  const placeholder =
+    changes !== null ? "No changes" : status.error === null ? "Loading…" : "Not available"
+  const activeRow = rows[activeSide][selectedIndexes[activeSide]]
+
+  const stagedCount = changes === null ? null : changes.stagedCount
+  // Opens even with nothing staged, to amend the last commit's message.
+  const canOpenCommit = stagedCount !== null && (stagedCount > 0 || last !== null)
+  const openCommit = () => {
+    // An open panel, which the lists beside it can leave, keeps its error and takes the focus back.
+    if (isCommitOpen) {
+      focusCommitPanel()
+      return
+    }
+    if (!canOpenCommit) return
+    updateCommitState(reviewKey, () => ({ isOpen: true, error: null }))
+  }
+  const closeCommit = () => updateCommitState(reviewKey, () => ({ isOpen: false }))
+  const changeCommitDraft = (draft: CommitDraft) =>
+    updateCommitState(reviewKey, state => ({
+      draft,
+      isAmendDropped: draft.amendOf === state.draft.amendOf && state.isAmendDropped,
+    }))
+  const renderList = (side: Side, title: string) => (
+    <ChangeList
+      title={title}
+      count={changes === null ? null : changes[side].length}
+      rows={rows[side]}
+      selectedIndex={selectedIndexes[side]}
+      placeholder={placeholder}
+      state={states[side]}
+      onStateChange={state => setStates(current => ({ ...current, [side]: state }))}
+      isActive={activeSide === side}
+      onFocus={() => setActiveSide(side)}
+      onSwitch={() => listRefs[side === "unstaged" ? "staged" : "unstaged"].current?.focus()}
+      onEscape={onEscape}
+      onOpen={({ node }) => {
+        if (node.kind === "file" && opener.canOpen(node.change)) {
+          opener.open(node.change.path)
+        }
+      }}
+      onCopy={({ node }) => {
+        if (node.kind === "file") copyPath.copy(node.change.path)
+      }}
+      onMove={row => {
+        move
+          .mutate({ environmentId, side, paths: [toSelectedPath(row.node)] })
+          .then(result => {
+            if (result.outcome !== "moved") throw new Error(result.message)
+          })
+          .catch((error: unknown) =>
+            experimental_showErrorToast({
+              error,
+              fallbackMessage: side === "unstaged" ? "Could not stage" : "Could not unstage",
+            }),
+          )
+      }}
+      onToggleView={toggleDiffView}
+      onZoomDiff={zoomDiff}
+      onCommit={openCommit}
+      onScrollDiff={direction => {
+        const pane = diffRef.current
+        pane?.scrollBy({ top: direction * pane.clientHeight * diffPageFraction })
+      }}
+      listRef={listRefs[side]}
+    />
+  )
+
+  return (
+    <div
+      ref={layoutRef}
+      className="grid h-full min-h-0"
+      style={{
+        gridTemplateRows: toGridRows(preferences.listsShare),
+        gridTemplateColumns: toGridColumns(preferences.unstagedShare),
+      }}
+    >
+      <div className="relative flex min-h-0 min-w-0 flex-col border-r border-border">
+        {renderList("unstaged", "Unstaged")}
+        <ListsSplitter containerRef={layoutRef} />
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-col">{renderList("staged", "Staged")}</div>
+      <SieveBar
+        containerRef={layoutRef}
+        preferences={preferences}
+        commit={{
+          title: isCommitOpen ? toCommitTitle(commitState.draft, stagedCount) : null,
+          isEnabled: canOpenCommit,
+          isClosable: !commitState.isCommitting,
+          notice: notice?.text ?? null,
+          onOpen: openCommit,
+          onClose: closeCommit,
+        }}
+      />
+      {/* The commit panel takes the place of the diff, below the lists that show what it commits. */}
+      <div ref={diffRef} className="col-span-2 min-h-0 overflow-auto">
+        {isCommitOpen ? (
+          <CommitPanel
+            draft={commitState.draft}
+            onDraftChange={changeCommitDraft}
+            stagedCount={stagedCount}
+            last={last}
+            isCommitting={commitState.isCommitting}
+            error={commitState.error}
+            isAmendDropped={commitState.isAmendDropped}
+            onCommit={() =>
+              void runCommit(reviewKey, draft =>
+                commit.mutate({
+                  environmentId,
+                  message: toDraftMessage(draft),
+                  amendOf: draft.amendOf,
+                }),
+              )
+            }
+            onClose={closeCommit}
+          />
+        ) : changes === null ? (
+          status.error === null ? (
+            <p className="p-3 text-xs text-muted-foreground">Loading…</p>
+          ) : (
+            <p className="p-3 text-xs text-destructive">{status.error.message}</p>
+          )
+        ) : (
+          <>
+            {status.error !== null && (
+              <p className="px-3 pt-3 text-xs text-destructive">
+                Could not refresh the changes: {status.error.message}
+              </p>
+            )}
+            {changes.truncated && (
+              <p className="px-3 pt-3 text-xs text-muted-foreground">
+                Some changes may not be listed.
+              </p>
+            )}
+            <DiffPane
+              environmentId={environmentId}
+              side={activeSide}
+              path={activeRow === undefined ? null : toSelectedPath(activeRow.node)}
+              enabled={isVisible}
+              view={preferences}
+              headers={{
+                opener,
+                copiedPath: copyPath.copiedPath,
+                onCopy: copyPath.copy,
+              }}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,76 @@
+// The RPC contract of the server entry, which the frontend calls.
+
+import { defineRpcContract } from "@get-bb/plugin-sdk"
+import * as z from "zod"
+
+import {
+  diffsSchema,
+  moveFailedSchema,
+  selectedPathsSchema,
+  sideSchema,
+  stagedCountSchema,
+  workingTreeChangesSchema,
+  workspacePrefixSchema,
+} from "./changes"
+import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
+
+const environmentIdSchema = z.string().min(1)
+
+const notApplicableSchema = z.object({ outcome: z.literal("not_applicable"), message: z.string() })
+
+/** The tag of every read of an environment's changes, which the server invalidates when bb reports a change of its workspace. */
+export function toChangesTag(environmentId: string) {
+  return `changes:${environmentId}`
+}
+
+/** The RPC contract of the server entry. */
+export const serverContract = defineRpcContract({
+  status: {
+    input: z.object({ environmentId: environmentIdSchema }),
+    output: z.discriminatedUnion("outcome", [
+      workingTreeChangesSchema.extend({
+        outcome: z.literal("available"),
+        workspacePrefix: workspacePrefixSchema,
+        stagedCount: stagedCountSchema,
+      }),
+      notApplicableSchema,
+    ]),
+    tags: ({ environmentId }) => [toChangesTag(environmentId)],
+  },
+  diff: {
+    input: z.object({
+      environmentId: environmentIdSchema,
+      side: sideSchema,
+      paths: selectedPathsSchema,
+    }),
+    output: z.discriminatedUnion("outcome", [
+      diffsSchema.extend({ outcome: z.literal("available") }),
+      notApplicableSchema,
+    ]),
+    tags: ({ environmentId }) => [toChangesTag(environmentId)],
+  },
+  /** Moves the changes on `side` at `paths` to the other side: stages unstaged changes, or unstages staged ones. */
+  move: {
+    input: z.object({
+      environmentId: environmentIdSchema,
+      side: sideSchema,
+      paths: selectedPathsSchema,
+    }),
+    output: z.discriminatedUnion("outcome", [
+      moveFailedSchema,
+      z.object({ outcome: z.literal("moved") }),
+      notApplicableSchema,
+    ]),
+  },
+  /** Reads the message of the last commit, for an amend. */
+  lastCommit: {
+    input: z.object({ environmentId: environmentIdSchema }),
+    output: z.discriminatedUnion("outcome", [lastCommitSchema, notApplicableSchema]),
+    tags: ({ environmentId }) => [toChangesTag(environmentId)],
+  },
+  /** Commits the index, or replaces the last commit with it. */
+  commit: {
+    input: commitInputSchema.extend({ environmentId: environmentIdSchema }),
+    output: z.union([commitResultSchema, notApplicableSchema]),
+  },
+})
