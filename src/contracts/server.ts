@@ -6,6 +6,7 @@ import * as z from "zod"
 import {
   diffsSchema,
   moveFailedSchema,
+  moveSelectionSchema,
   selectedPathsSchema,
   sideSchema,
   stagedCountSchema,
@@ -49,12 +50,12 @@ export const serverContract = defineRpcContract({
     ]),
     tags: ({ environmentId }) => [toChangesTag(environmentId)],
   },
-  /** Moves the changes on `side` at `paths` to the other side: stages unstaged changes, or unstages staged ones. */
+  /** Moves the changes on `side` at `paths`, or all of them, to the other side: stages unstaged changes, or unstages staged ones. */
   move: {
     input: z.object({
       environmentId: environmentIdSchema,
       side: sideSchema,
-      paths: selectedPathsSchema,
+      paths: moveSelectionSchema,
     }),
     output: z.discriminatedUnion("outcome", [
       moveFailedSchema,

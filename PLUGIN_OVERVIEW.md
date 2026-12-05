@@ -9,7 +9,7 @@ Inspired by the staging workflow of [Fork](https://git-fork.com/), the Git clien
 - A **Git Sieve** tab in the side panel of every git thread, toggled with `⌘G` on macOS or `Ctrl+G` on Windows and Linux.
 - Two file trees, **Unstaged** and **Staged**. A partly staged file appears in both, each with its own part of the change.
 - The diff of the selected file or directory: select it in Unstaged to see its unstaged changes, or in Staged to see its staged changes.
-- Keyboard navigation: arrows move and fold, Tab switches lists, Enter stages or unstages the selected file or directory, O opens the file, and ⌘Enter (Ctrl+Enter on Windows and Linux) opens a panel that commits what you staged or amends the last commit.
+- Keyboard navigation: arrows move and fold, Tab switches lists, Enter stages or unstages the selected file or directory, Shift+Enter stages or unstages them all, O opens the file, and ⌘Enter (Ctrl+Enter on Windows and Linux) opens a panel that commits what you staged or amends the last commit.
 
 ## How it works
 

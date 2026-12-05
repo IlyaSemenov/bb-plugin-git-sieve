@@ -24,7 +24,7 @@ function toFailure(message: string) {
 }
 
 /**
- * Moves the changes on `side` at `paths` of the repository that contains `cwd` to the other side: stages unstaged changes, or unstages staged ones.
+ * Moves the changes on `side` at `paths`, or all of them for `"all"`, of the repository that contains `cwd` to the other side: stages unstaged changes, or unstages staged ones.
  *
  * It selects the changes from the status that it reads first and moves their paths with one git command, which takes the index lock as the same command in a terminal does.
  * It fails without a change to the index when it cannot move every selected change, such as a nested repository or a change whose name is not UTF-8.
@@ -32,7 +32,7 @@ function toFailure(message: string) {
 export async function moveChanges(
   cwd: string,
   side: Side,
-  paths: readonly string[],
+  paths: readonly string[] | "all",
   signal?: AbortSignal,
 ) {
   const root = await findRepositoryRoot(cwd, signal)

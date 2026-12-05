@@ -5,6 +5,7 @@ import { type KeyboardEvent, type RefObject, useEffect, useId, useState } from "
 import { diffViewKeys, type DiffViewOption, type DiffZoom, diffZoomKeys } from "../preferences"
 import { sieveListProps } from "../sieve/focus"
 
+import { toListEnterAction } from "./keys"
 import { rowHeight, TreeRowView } from "./row"
 import {
   moveInTree,
@@ -61,6 +62,8 @@ interface ChangeListProps {
   onEscape(): void
   /** Called on Enter, and on a double click of a file, with the row to move to the other list. */
   onMove(row: TreeRow): void
+  /** Called on Shift+Enter, which moves every entry of the list to the other list. */
+  onMoveAll(): void
   /** Called on O with the selected row, to open its file. */
   onOpen(row: TreeRow): void
   /** Called on C with the selected row, to copy the path of its file. */
@@ -90,6 +93,7 @@ export function ChangeList({
   onScrollDiff,
   onEscape,
   onMove,
+  onMoveAll,
   onOpen,
   onCopy,
   onToggleView,
@@ -128,20 +132,21 @@ export function ChangeList({
   useEffect(scrollToSelection, [listRef, selectedIndex])
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey) {
-      event.preventDefault()
-      if (!event.repeat) onCommit()
-      return
-    }
-    if (event.metaKey || event.ctrlKey || event.altKey) return
-    if (event.key === "Enter") {
+    const enterAction = toListEnterAction(event)
+    if (enterAction !== null) {
       event.preventDefault()
       // A held key would move the entry that takes the moved one's place, and the next after it.
       if (event.repeat) return
-      const row = rows[selectedIndex]
-      if (row !== undefined) onMove(row)
+      if (enterAction === "commit") onCommit()
+      else if (enterAction === "moveAll") {
+        if (rows.length > 0) onMoveAll()
+      } else {
+        const row = rows[selectedIndex]
+        if (row !== undefined) onMove(row)
+      }
       return
     }
+    if (event.metaKey || event.ctrlKey || event.altKey) return
     const fileAction = { o: onOpen, c: onCopy }[event.key.toLowerCase()]
     if (fileAction !== undefined) {
       event.preventDefault()

@@ -98,6 +98,15 @@ describe("moveChanges", () => {
     })
   })
 
+  test("stages every unstaged change for all, including deletions and untracked files", async () => {
+    commit({ "dir/a": "a\n", gone: "gone\n" })
+    repository.write("dir/a", "changed\n")
+    repository.removePath("gone")
+    repository.write("new", "new\n")
+    expect(await moveChanges(repository.root, "unstaged", "all")).toEqual({ outcome: "moved" })
+    expect(await readSides()).toEqual({ unstaged: [], staged: ["dir/a", "gone", "new"] })
+  })
+
   test("stages files whose names are globs or hold spaces, and nothing they would match", async () => {
     // Names that Windows allows too; `[ab]` is a glob of `a` and `b`.
     commit({ "[ab]": "glob\n", "a b": "spaced\n", a: "a\n", b: "b\n" })
@@ -114,6 +123,18 @@ describe("moveChanges", () => {
     repository.write("p/q", "nested\n")
     expect(await moveChanges(repository.root, "unstaged", ["p"])).toEqual({ outcome: "moved" })
     expect(await readSides()).toEqual({ unstaged: ["p/q"], staged: ["p"] })
+  })
+
+  test("stages and unstages all of a deleted file and the directory that replaced it", async () => {
+    commit({ p: "file\n" })
+    repository.removePath("p")
+    repository.write("p/q", "nested\n")
+    expect(await moveChanges(repository.root, "unstaged", "all")).toEqual({ outcome: "moved" })
+    expect(await readSides()).toEqual({ unstaged: [], staged: ["p", "p/q"] })
+    expect(await moveChanges(repository.root, "staged", "all")).toEqual({ outcome: "moved" })
+    expect(await readSides()).toEqual({ unstaged: ["p", "p/q"], staged: [] })
+    expect(readIndex()).toMatch(/\tp\n$/)
+    expect(readFileSync(join(repository.root, "p/q"), "utf8")).toBe("nested\n")
   })
 
   test("refuses to stage a file whose directory the index holds as a file", async () => {
@@ -137,6 +158,16 @@ describe("moveChanges", () => {
     expect((await readSides()).staged).toEqual(["p/q → p-moved", "p/other"])
     expect(await moveChanges(repository.root, "staged", ["p-moved"])).toEqual({ outcome: "moved" })
     expect((await readSides()).staged).toEqual(["p/other"])
+  })
+
+  test("unstages every staged change for all and keeps the working tree", async () => {
+    commit({ a: "a\n", b: "b\n" })
+    repository.write("a", "changed\n")
+    repository.write("new", "new\n")
+    repository.git(["add", "a", "new"])
+    repository.write("b", "changed\n")
+    expect(await moveChanges(repository.root, "staged", "all")).toEqual({ outcome: "moved" })
+    expect(await readSides()).toEqual({ unstaged: ["a", "b", "new"], staged: [] })
   })
 
   test("unstages a deleted file and the staged files of the directory that replaced it, as git reset does", async () => {

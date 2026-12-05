@@ -74,6 +74,9 @@ const maxSelectedPaths = 500
  */
 export const selectedPathsSchema = z.array(z.string().min(1)).min(1).max(maxSelectedPaths)
 
+/** The changes of a move: the selected paths, or `"all"` for every change on the side, whose count no request limit bounds. */
+export const moveSelectionSchema = z.union([z.literal("all"), selectedPathsSchema])
+
 const fileDiffBase = { path: z.string(), cannotOpen: changeSchema.shape.cannotOpen }
 
 /** The diff of one changed file: its patch, or why there is none. */

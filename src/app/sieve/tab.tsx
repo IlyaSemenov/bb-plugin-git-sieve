@@ -280,6 +280,20 @@ function Sieve({
       draft,
       isAmendDropped: draft.amendOf === state.draft.amendOf && state.isAmendDropped,
     }))
+  // Moves the changes on `side` at `paths`, or all of them, to the other list, and shows why when git refuses.
+  const moveChanges = (side: Side, paths: [string] | "all") => {
+    move
+      .mutate({ environmentId, side, paths })
+      .then(result => {
+        if (result.outcome !== "moved") throw new Error(result.message)
+      })
+      .catch((error: unknown) =>
+        experimental_showErrorToast({
+          error,
+          fallbackMessage: side === "unstaged" ? "Could not stage" : "Could not unstage",
+        }),
+      )
+  }
   const renderList = (side: Side, title: string) => (
     <ChangeList
       title={title}
@@ -301,19 +315,8 @@ function Sieve({
       onCopy={({ node }) => {
         if (node.kind === "file") copyPath.copy(node.change.path)
       }}
-      onMove={row => {
-        move
-          .mutate({ environmentId, side, paths: [toSelectedPath(row.node)] })
-          .then(result => {
-            if (result.outcome !== "moved") throw new Error(result.message)
-          })
-          .catch((error: unknown) =>
-            experimental_showErrorToast({
-              error,
-              fallbackMessage: side === "unstaged" ? "Could not stage" : "Could not unstage",
-            }),
-          )
-      }}
+      onMove={row => moveChanges(side, [toSelectedPath(row.node)])}
+      onMoveAll={() => moveChanges(side, "all")}
       onToggleView={toggleDiffView}
       onZoomDiff={zoomDiff}
       onCommit={openCommit}

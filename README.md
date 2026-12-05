@@ -49,6 +49,7 @@ The entry whose diff shows is highlighted in blue while its list has the focus, 
   The selection falls to the entry after it, or to the last entry at the end of the list.
   When Git Sieve cannot move the whole selection, such as a nested repository or a submodule whose only change is uncommitted work inside it, it changes nothing and says why.
   Unstaging a deleted file that a directory replaced also unstages that directory's staged files, as `git reset` does.
+- <kbd>Shift+Enter</kbd> in a list with entries does the same for all changes on its side, including any that appeared after the list last updated.
 - <kbd>O</kbd> opens the file as it is in the working tree, in a tab, even from Staged; a deleted file, a submodule, or a file outside the thread's workspace has nothing to open.
 - <kbd>C</kbd> copies the path of the selected file.
 - <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux) opens the [commit panel](#commit).

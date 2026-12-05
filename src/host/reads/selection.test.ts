@@ -20,6 +20,13 @@ describe("selectChanges", () => {
     })
   })
 
+  test("selects every change on the side for all", () => {
+    expect(selectChanges(status, "unstaged", "all")).toEqual({
+      changes: status.unstaged,
+      incomplete: true,
+    })
+  })
+
   test("marks a selection that holds a skipped change on its side as incomplete", () => {
     expect(selectChanges(status, "staged", ["dir/"])).toEqual({
       changes: [change("dir/c.txt")],
