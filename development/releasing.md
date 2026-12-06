@@ -1,8 +1,15 @@
 # Releasing
 
-How to release a version.
+How to number and release a version.
 
 bb installs the plugin from its Git repository at a semver tag, and the bb-community marketplace lists the highest stable tag of the public repository, which has the `bb-plugin` topic.
+
+bb updates an installed plugin within the caret range of the version it installed, and offers a new major as a release that may break.
+Choose the version by what changes for an installed plugin:
+
+- Raise the patch for fixes, the minor for new features, and the major for incompatible changes.
+- A change is incompatible when it removes or renames something of the `bb` manifest of `package.json`, such as a setting, or changes what a documented key or gesture does.
+  Raising `engines.bb` or `engines.bbPluginSdk` is not: bb holds the update back until its version matches.
 
 1. Set the new version with `npm version X.Y.Z --no-git-tag-version`, which updates `package.json` and `package-lock.json`, and commit it.
 2. Run `bb plugin publish --check` and fix every error it reports.
