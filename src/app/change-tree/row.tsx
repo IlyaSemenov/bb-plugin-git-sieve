@@ -97,8 +97,8 @@ export function TreeRowView({
         <>
           <span
             onMouseDown={event => {
-              // Lets the row handle a click with modifiers.
-              if (!isPlainClick(event)) return
+              // Lets the row handle a click of another button or with modifiers.
+              if (event.button !== 0 || !isPlainClick(event)) return
               event.stopPropagation()
               onToggle()
             }}
