@@ -1,5 +1,6 @@
 // A keyboard-driven tree of the changes on one side of the index.
 
+import { experimental_matchesShortcutKey } from "@get-bb/plugin-sdk/app"
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -42,10 +43,8 @@ const movesByKey: Readonly<Record<string, TreeMove>> = {
   End: "last",
 }
 
-/** The diff view options by the keys that toggle them. */
-const viewOptionsByKey: Readonly<Record<string, DiffViewOption>> = Object.fromEntries(
-  Object.entries(diffViewKeys).map(([option, key]) => [key, option as DiffViewOption]),
-)
+/** The diff view options, which the keys of {@link diffViewKeys} toggle. */
+const viewOptions = Object.keys(diffViewKeys) as DiffViewOption[]
 
 /** The zooms of the diff by the keys that make them. */
 const zoomsByKey: Readonly<Record<string, DiffZoom>> = Object.fromEntries(
@@ -170,13 +169,14 @@ export function ChangeList({
       return
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return
-    if (event.key.toLowerCase() === "o") {
+    // Letter keys match by their position on a non-Latin layout, such as Russian, as bb's own shortcuts do.
+    if (experimental_matchesShortcutKey(event, "o")) {
       event.preventDefault()
       // Among several selected rows, no one row is the one to open.
       if (selectedIndexes.length === 1) onOpen(rows[selectedIndexes[0]!]!)
       return
     }
-    if (event.key.toLowerCase() === "c") {
+    if (experimental_matchesShortcutKey(event, "c")) {
       event.preventDefault()
       const paths = selectedIndexes.flatMap(index => {
         const { node } = rows[index]!
@@ -185,7 +185,9 @@ export function ChangeList({
       if (paths.length > 0) onCopy(paths)
       return
     }
-    const viewOption = viewOptionsByKey[event.key.toLowerCase()]
+    const viewOption = viewOptions.find(option =>
+      experimental_matchesShortcutKey(event, diffViewKeys[option]),
+    )
     if (viewOption !== undefined) {
       event.preventDefault()
       if (!event.repeat) onToggleView(viewOption)
