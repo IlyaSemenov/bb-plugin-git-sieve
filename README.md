@@ -46,10 +46,6 @@ Turn on periodic refresh in [Settings](#settings) to check for these edits every
 A partly staged file appears in both lists, and each list shows its own part of the change.
 Select a directory in Unstaged to see its unstaged changes, or in Staged to see its staged changes.
 
-The Unstaged list takes the focus when the tab first opens in a thread, with its first file selected.
-Until you reload bb, reopening the tab returns the focus to the list you last used in that thread.
-If the entry you selected is still listed, it stays selected.
-
 Select several entries to review or move them together.
 A directory in the selection selects everything in it.
 
@@ -61,11 +57,10 @@ A directory in the selection selects everything in it.
 - <kbd>←</kbd> <kbd>→</kbd> collapse or expand the selected directory; <kbd>←</kbd> on a file or a collapsed directory selects its parent directory, and <kbd>→</kbd> on an expanded directory selects its first entry.
 - <kbd>Tab</kbd> moves the focus between Unstaged and Staged; a click on a list's title focuses that list.
 - <kbd>Enter</kbd> stages the selected files and directories in Unstaged, or unstages them in Staged; a double click on a file does the same for that file alone.
-  The selection falls to the next file, or to the last file when none follows.
   When Git Sieve cannot move the whole selection, such as a nested repository or a submodule whose only change is uncommitted work inside it, it changes nothing and says why.
   Unstaging a deleted file that a directory replaced also unstages that directory's staged files, as `git reset` does.
 - <kbd>Shift+Enter</kbd> in a list with entries does the same for all changes on its side, including any that appeared after the list last updated.
-- With one file alone selected, <kbd>O</kbd> opens it as it is in the working tree, in a tab, even from Staged; a deleted file, a submodule, or a file outside the thread's workspace has nothing to open.
+- With one file alone selected, <kbd>O</kbd> opens it in a tab as it is in the working tree, not as staged.
 - <kbd>C</kbd> copies the paths of the highlighted files, one per line.
 - <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux) opens the [commit panel](#commit).
 - <kbd>W</kbd>, <kbd>U</kbd>, and <kbd>L</kbd> toggle line wrapping, the side-by-side view, and line numbers of the diff.
@@ -76,17 +71,16 @@ A directory in the selection selects everything in it.
 ## Commit
 
 Press <kbd>⌘Enter</kbd> in a list, or click Commit… on the bar, to commit the staged changes: the Unstaged list stays out of the commit.
-The commit panel takes the place of the diff, below the lists, and the bar shows its title, such as Commit 3 staged files.
+The commit panel takes the place of the diff, below the lists.
 
 - Write the subject and press <kbd>Enter</kbd> to commit, or press <kbd>Tab</kbd> to write a description too and commit with <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux).
 - Turn on **Amend last commit**, which shows once the repository has a commit, to replace the last commit with the staged changes and the message; with an empty message, it fills in the last commit's message, so you can amend the message alone with nothing staged.
   If another commit becomes the last one, such as one the agent makes, Amend turns off and the panel says so: turn it on again to amend the new one.
 - <kbd>Esc</kbd> or Cancel on the bar, in place of Commit…, closes the panel and keeps what you wrote for the next time you open it.
-- Each thread keeps its own draft in this browser or bb app, so it outlives a reload of bb; edits that the browser could not save are lost on reload.
+- Each thread keeps its own draft in this browser or bb app, so it outlives a reload of bb.
 
 The repository's hooks run as they do for `git commit` in a terminal.
 When git refuses the commit, such as when a hook fails, the panel shows git's output and keeps your message.
-The bar says Committed or Amended for a few seconds.
 If the panel loses contact with bb while committing, check the repository before you try again: the commit may have been made.
 
 ## Settings

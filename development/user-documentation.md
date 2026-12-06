@@ -12,5 +12,6 @@ How to write the user documentation of the plugin in `README.md` and `PLUGIN_OVE
 - Other things being equal, write the happy path as an instruction of what to do, such as "Press Tab to switch lists", rather than as a description of the plugin.
   This is a preference, not a rule: keep a description wherever it reads more clearly.
 - Mention an edge case only when users must act differently because of it.
+- Leave out what users see or expect anyway, such as colors, highlights, status messages, and where the selection or the focus goes.
 - Keep `bb.description` of `package.json` and `PLUGIN_OVERVIEW.md` one claim in two lengths: update both in the same change.
   Follow the store listing rules of `bb plugin publish --check` for `PLUGIN_OVERVIEW.md`.
