@@ -20,6 +20,22 @@ describe("selectChanges", () => {
     })
   })
 
+  test("selects the changes deep in a selected directory, and an untracked directory at its own path", () => {
+    const nested = {
+      unstaged: [
+        change("src/app/ui/list.tsx"),
+        change("src/app.ts"),
+        { path: "vendor/repo/", kind: "untracked" as const },
+      ],
+      staged: [],
+      skipped: { unstaged: [], staged: [] },
+    }
+    expect(selectChanges(nested, "unstaged", ["src/app/", "vendor/repo/"])).toEqual({
+      changes: [change("src/app/ui/list.tsx"), { path: "vendor/repo/", kind: "untracked" }],
+      incomplete: false,
+    })
+  })
+
   test("selects every change on the side for all", () => {
     expect(selectChanges(status, "unstaged", "all")).toEqual({
       changes: status.unstaged,
