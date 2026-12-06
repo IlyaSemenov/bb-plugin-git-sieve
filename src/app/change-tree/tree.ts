@@ -1,5 +1,11 @@
 // The tree of changed files that a change list shows, and its keyboard navigation.
 
+import {
+  compareSegments,
+  type PathSegment,
+  sortByTreeOrder,
+  splitChangePath,
+} from "../../contracts/change-order"
 import type { Change } from "../../contracts/changes"
 
 /** A directory row: `path` is its path from the repository root, and `name` the part the row shows, which spans a chain of single-directory parents. */
@@ -62,95 +68,63 @@ interface DirectoryDraft {
   files: { name: string; change: Change }[]
 }
 
-/** Compares names by UTF-16 code units, so the order does not depend on the locale. */
-function compareNames(left: string, right: string) {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-/** The segments of a change's path; git lists an untracked directory, such as a nested repository, with a trailing slash, which stays on its last segment. */
-function splitPath(path: string) {
-  const isDirectory = path.endsWith("/")
-  const segments = (isDirectory ? path.slice(0, -1) : path).split("/")
-  if (isDirectory) segments[segments.length - 1] += "/"
-  return segments
-}
-
+/** Builds the nodes of `draft`, whose directories and files are in tree order already. */
 function toNodes(draft: DirectoryDraft, prefix: string): TreeNode[] {
-  const directories = [...draft.directories]
-    .sort(([left], [right]) => compareNames(left, right))
-    .map(([name, child]): DirectoryNode => {
-      let path = `${prefix}${name}`
-      let label = name
-      let current = child
-      // Merges a chain of directories that hold one directory each into one row, as file explorers do.
-      while (current.files.length === 0 && current.directories.size === 1) {
-        const [[childName, grandchild]] = current.directories
-        path += `/${childName}`
-        label += `/${childName}`
-        current = grandchild
-      }
-      return {
-        kind: "directory",
-        key: `d:${path}`,
-        path,
-        name: label,
-        children: toNodes(current, `${path}/`),
-      }
-    })
-  const files = [...draft.files]
-    .sort((left, right) => compareNames(left.name, right.name))
-    .map(({ name, change }): FileNode => ({ kind: "file", key: `f:${change.path}`, name, change }))
+  const directories = [...draft.directories].map(([name, child]): DirectoryNode => {
+    let path = `${prefix}${name}`
+    let label = name
+    let current = child
+    // Merges a chain of directories that hold one directory each into one row, as file explorers do.
+    while (current.files.length === 0 && current.directories.size === 1) {
+      const [[childName, grandchild]] = current.directories
+      path += `/${childName}`
+      label += `/${childName}`
+      current = grandchild
+    }
+    return {
+      kind: "directory",
+      key: `d:${path}`,
+      path,
+      name: label,
+      children: toNodes(current, `${path}/`),
+    }
+  })
+  const files = draft.files.map(({ name, change }): FileNode => ({
+    kind: "file",
+    key: `f:${change.path}`,
+    name,
+    change,
+  }))
   return [...directories, ...files]
 }
 
-/** A segment of a row's path in the order of the tree. */
-interface OrderSegment {
-  name: string
-  isDirectory: boolean
-}
-
 /** The segments of the path of the row `key`, whose order {@link compareTreeOrder} compares. */
-function toOrderSegments(key: string): OrderSegment[] {
+function toOrderSegments(key: string): PathSegment[] {
   const path = key.slice(2)
   if (key.startsWith("d:")) return path.split("/").map(name => ({ name, isDirectory: true }))
-  const segments = splitPath(path)
-  return segments.map((name, index) => ({ name, isDirectory: index < segments.length - 1 }))
+  return splitChangePath(path)
 }
 
-/**
- * Compares the rows `leftKey` and `rightKey` by where {@link buildChangeTree} places them, including rows that are not in the same tree.
- *
- * A directory comes before its contents, and at each level directories come before files, each by name.
- */
+/** Compares the rows `leftKey` and `rightKey` by where {@link buildChangeTree} places them, including rows that are not in the same tree. */
 function compareTreeOrder(leftKey: string, rightKey: string) {
-  const left = toOrderSegments(leftKey)
-  const right = toOrderSegments(rightKey)
-  for (let index = 0; index < Math.min(left.length, right.length); index++) {
-    const leftSegment = left[index]!
-    const rightSegment = right[index]!
-    if (leftSegment.isDirectory !== rightSegment.isDirectory)
-      return leftSegment.isDirectory ? -1 : 1
-    const order = compareNames(leftSegment.name, rightSegment.name)
-    if (order !== 0) return order
-  }
-  return left.length - right.length
+  return compareSegments(toOrderSegments(leftKey), toOrderSegments(rightKey))
 }
 
 /** Builds the tree of `changes`: directories first, then files, each by name. */
 export function buildChangeTree(changes: readonly Change[]): TreeNode[] {
   const root: DirectoryDraft = { directories: new Map(), files: [] }
-  for (const change of changes) {
-    const segments = splitPath(change.path)
+  // Sorted, the changes add each level's directories and files in tree order.
+  for (const { change, segments } of sortByTreeOrder(changes)) {
     let draft = root
-    for (const segment of segments.slice(0, -1)) {
-      let child = draft.directories.get(segment)
+    for (const { name } of segments.slice(0, -1)) {
+      let child = draft.directories.get(name)
       if (child === undefined) {
         child = { directories: new Map(), files: [] }
-        draft.directories.set(segment, child)
+        draft.directories.set(name, child)
       }
       draft = child
     }
-    draft.files.push({ name: segments.at(-1)!, change })
+    draft.files.push({ name: segments.at(-1)!.name, change })
   }
   return toNodes(root, "")
 }

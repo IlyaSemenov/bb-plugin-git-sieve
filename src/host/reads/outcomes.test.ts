@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import type { Change } from "../../contracts/changes"
 import { createTestRepository, type TestRepository } from "../testing"
 
-import { maxDiffJsonBytes } from "./diff"
+import { maxDiffFiles, maxDiffJsonBytes } from "./diff"
 import { limitStatus, readDiffsOutcome, readStatusOutcome } from "./outcomes"
 import { readStatus } from "./status"
 import { findUnopenableFiles } from "./working-files"
@@ -165,6 +165,41 @@ describe("git reads", () => {
       expect(await readPatches("unstaged", ["dir/"])).toEqual([
         { path: "dir/untracked.txt", patch: expect.stringContaining("+fresh\n") },
       ])
+    })
+
+    test("reads the changes in the order of the list rather than of the status", async () => {
+      // The status lists the modified file first and the untracked files after it.
+      const patches = await readPatches("unstaged", ["partly staged.txt", "deleted.txt", "dir/"])
+      expect(patches.map(({ path }) => path)).toEqual([
+        "dir/untracked.txt",
+        "deleted.txt",
+        "partly staged.txt",
+      ])
+    })
+
+    test("leaves out the last changes of the list past the file limit", async () => {
+      // Untracked directories, whose diffs need no git, in a status that lists the first change of the list last.
+      const last = Array.from(
+        { length: maxDiffFiles },
+        (_, index) => `z${String(index).padStart(3, "0")}/`,
+      )
+      const unstaged = [...last, "dir/a/"].map((path): Change => ({ path, kind: "untracked" }))
+      vi.mocked(readStatus).mockResolvedValueOnce({
+        unstaged,
+        staged: [],
+        skipped: noneSkipped,
+        uncommittedSubmodules: [],
+      })
+      const result = await readDiffsOutcome(
+        repository.root,
+        "unstaged",
+        unstaged.map(({ path }) => path),
+      )
+      if (result.outcome !== "available") throw new Error(`Expected diffs, got ${result.outcome}`)
+      expect({
+        paths: result.files.map(({ path }) => path),
+        truncated: result.truncated,
+      }).toEqual({ paths: ["dir/a/", ...last.slice(0, -1)], truncated: true })
     })
 
     test("marks the diffs of a directory that holds a skipped change as truncated", async () => {

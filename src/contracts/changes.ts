@@ -90,7 +90,7 @@ export const fileDiffSchema = z.discriminatedUnion("outcome", [
 export type FileDiff = z.infer<typeof fileDiffSchema>
 
 /**
- * The diffs of the selected changes, in status order.
+ * The diffs of the selected changes, in the order of a change list's tree.
  *
  * It is `truncated` when some selected changes are left out: those past the file limit or the size budget of a response.
  * It is also `truncated` when a change whose name is not UTF-8 may lie in the selection, even if the selection turns out to be complete.

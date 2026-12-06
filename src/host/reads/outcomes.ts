@@ -1,5 +1,6 @@
 // Serves the host contract: reads the status and diffs of the repository that contains a directory.
 
+import { sortByTreeOrder } from "../../contracts/change-order"
 import type { Change, Side, WorkingTreeChanges } from "../../contracts/changes"
 import { findRepositoryRoot, runGit } from "../git"
 
@@ -75,7 +76,9 @@ export async function readDiffsOutcome(
   if (root === null) return { outcome: "not_git_repo" as const }
   const status = await readStatus(root, { signal })
   const { changes, incomplete } = selectChanges(status, side, paths)
-  const diffs = await readDiffs(root, side, changes, signal)
+  // In the order of the lists rather than of the status, so that the limits leave out the last selected files in that order.
+  const ordered = sortByTreeOrder(changes).map(({ change }) => change)
+  const diffs = await readDiffs(root, side, ordered, signal)
   return {
     outcome: "available" as const,
     // After the budget of the diffs: a mark takes fewer bytes than the smallest file diff, so the response stays within twice the budget, which the RPC limit allows.
