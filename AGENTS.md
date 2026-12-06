@@ -6,8 +6,9 @@ A [bb](https://getbb.app) plugin that shows the unstaged and staged git changes 
 
 Read [README.md](README.md) completely before changing the plugin's behavior, its supported bb versions, or user documentation.
 
-Record a decision in [decisions/](decisions/README.md) when an alternative has a real advantage that the chosen design gives up, such as in DX, speed, or size, or looks better than it is, so that it would be proposed again, including a choice of implementation, such as how a function recognizes its argument.
-Keep a choice without such an alternative as a comment beside its code with a reason of one clause.
+Record a decision in [decisions/](decisions/README.md) when an alternative has a real advantage that the chosen design gives up, such as in DX, speed, or size, or looks better than it is and would be proposed again.
+This includes a choice of implementation, such as how a function recognizes its argument.
+Comment any other non-obvious choice beside its code with a reason of one clause.
 Before changing a design that a decision records, read the decision, and update it with the change.
 Follow the rules of its index.
 

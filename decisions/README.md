@@ -1,7 +1,5 @@
 # Decisions
 
-Trade-offs between designs of bb-plugin-git-sieve: what each decision chose, the alternatives it weighed, their costs, and the other projects that chose an alternative.
-
 ## Commit
 
 - [Committing with git on the host](commit/host-commit.md): `git commit` of the index through the plugin's host entry, rather than bb's `environments.commit`, which stages everything first.

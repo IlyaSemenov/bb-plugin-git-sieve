@@ -1,7 +1,5 @@
 # Releasing
 
-How to number and release a version.
-
 bb installs the plugin from its Git repository at a semver tag, and the bb-community marketplace lists the highest stable tag of the public repository, which has the `bb-plugin` topic.
 
 bb updates an installed plugin within the caret range of the version it installed, and offers a new major as a release that may break.

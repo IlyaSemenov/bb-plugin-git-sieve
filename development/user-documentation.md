@@ -1,7 +1,5 @@
 # User documentation
 
-How to write the user documentation of the plugin in `README.md` and `PLUGIN_OVERVIEW.md`.
-
 ## Content
 
 - Write user documentation as a guide to using the plugin in plain terms: what to do and what happens, not how it is implemented.
