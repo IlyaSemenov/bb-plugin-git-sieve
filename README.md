@@ -36,7 +36,7 @@ The tab has these parts:
 - **Bar** between the lists and the diff: drag it to resize them, or double-click it to restore their sizes.
   Its buttons on the left toggle line wrapping, the side-by-side view, and line numbers of the diff, and make the diff's text smaller or larger.
   Its Commit… button on the right, under the Staged list, opens the [commit panel](#commit).
-- **Diff**, bottom: the changes of the highlighted file or directory, each file under its path; click the path to copy it, or the Open icon beside it to open the file in a tab.
+- **Diff**, bottom: the changes of the highlighted files and directories, each file under its path; click the path to copy it, or the Open icon beside it to open the file in a tab.
 
 Git Sieve remembers the sizes and the diff view in this browser or app, for all threads.
 
@@ -49,19 +49,24 @@ Select a directory in Unstaged to see its unstaged changes, or in Staged to see 
 The Unstaged list takes the focus when the tab first opens in a thread, with its first file selected.
 Until you reload bb, reopening the tab returns the focus to the list you last used in that thread.
 If the entry you selected is still listed, it stays selected.
-The entry whose diff shows is highlighted in blue while its list has the focus, and in gray while not.
+
+Select several entries to review or move them together.
+A directory in the selection selects everything in it.
 
 - <kbd>↑</kbd> <kbd>↓</kbd> select the previous or next entry.
 - <kbd>Home</kbd> <kbd>End</kbd> select the first or last entry.
+- <kbd>Shift</kbd> with <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Home</kbd> <kbd>End</kbd>, or with a click, selects the entries from where the selection started to the one it reaches.
+- <kbd>⌘</kbd>-click (<kbd>Ctrl</kbd>-click on Windows and Linux) adds an entry to the selection or removes it.
+- <kbd>⌘A</kbd> (<kbd>Ctrl+A</kbd> on Windows and Linux) selects all entries of the list.
 - <kbd>←</kbd> <kbd>→</kbd> collapse or expand the selected directory; <kbd>←</kbd> on a file or a collapsed directory selects its parent directory, and <kbd>→</kbd> on an expanded directory selects its first entry.
 - <kbd>Tab</kbd> moves the focus between Unstaged and Staged; a click on a list's title focuses that list.
-- <kbd>Enter</kbd> stages the selected file or directory in Unstaged, or unstages it in Staged; a double click on a file does the same.
+- <kbd>Enter</kbd> stages the selected files and directories in Unstaged, or unstages them in Staged; a double click on a file does the same for that file alone.
   The selection falls to the next file, or to the last file when none follows.
   When Git Sieve cannot move the whole selection, such as a nested repository or a submodule whose only change is uncommitted work inside it, it changes nothing and says why.
   Unstaging a deleted file that a directory replaced also unstages that directory's staged files, as `git reset` does.
 - <kbd>Shift+Enter</kbd> in a list with entries does the same for all changes on its side, including any that appeared after the list last updated.
-- <kbd>O</kbd> opens the file as it is in the working tree, in a tab, even from Staged; a deleted file, a submodule, or a file outside the thread's workspace has nothing to open.
-- <kbd>C</kbd> copies the path of the selected file.
+- With one file alone selected, <kbd>O</kbd> opens it as it is in the working tree, in a tab, even from Staged; a deleted file, a submodule, or a file outside the thread's workspace has nothing to open.
+- <kbd>C</kbd> copies the paths of the highlighted files, one per line.
 - <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux) opens the [commit panel](#commit).
 - <kbd>W</kbd>, <kbd>U</kbd>, and <kbd>L</kbd> toggle line wrapping, the side-by-side view, and line numbers of the diff.
 - <kbd>-</kbd> and <kbd>=</kbd> make the diff's text smaller and larger, and <kbd>0</kbd> restores its size.

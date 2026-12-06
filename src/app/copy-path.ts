@@ -1,29 +1,32 @@
-// Copies a file path to the clipboard and remembers it for a moment, so that its header can say it was copied.
+// Copies file paths to the clipboard and remembers them for a moment, so that their headers can say they were copied.
 
 import { experimental_copyToClipboard, experimental_showErrorToast } from "@get-bb/plugin-sdk/app"
 import { useCallback, useEffect, useState } from "react"
 
-/** How long a copied path counts as just copied. */
+/** How long copied paths count as just copied. */
 const copiedNoticeMs = 1500
 
-/** Returns the path copied within {@link copiedNoticeMs}, or null, and a function that copies a path; a copy that fails shows an error toast. */
+const noPaths: ReadonlySet<string> = new Set()
+
+/** Returns the paths copied within {@link copiedNoticeMs}, and a function that copies paths, one per line; a copy that fails shows an error toast. */
 export function useCopyPath() {
-  // A new object on each copy, so that copying the same path again restarts the notice.
-  const [copied, setCopied] = useState<{ path: string } | null>(null)
+  // A new set on each copy, so that copying the same paths again restarts the notice.
+  const [copied, setCopied] = useState<ReadonlySet<string> | null>(null)
   useEffect(() => {
     if (copied === null) return
     const timer = setTimeout(() => setCopied(null), copiedNoticeMs)
     return () => clearTimeout(timer)
   }, [copied])
-  const copy = useCallback((path: string) => {
-    void experimental_copyToClipboard({ text: path }).then(isWritten => {
-      if (isWritten) setCopied({ path })
+  const copy = useCallback((paths: readonly string[]) => {
+    void experimental_copyToClipboard({ text: paths.join("\n") }).then(isWritten => {
+      if (isWritten) setCopied(new Set(paths))
       else
         experimental_showErrorToast({
           error: null,
-          fallbackMessage: "Could not copy the file path",
+          fallbackMessage:
+            paths.length === 1 ? "Could not copy the file path" : "Could not copy the file paths",
         })
     })
   }, [])
-  return { copiedPath: copied?.path ?? null, copy }
+  return { copiedPaths: copied ?? noPaths, copy }
 }

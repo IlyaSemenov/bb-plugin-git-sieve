@@ -13,15 +13,14 @@ import {
 } from "@get-bb/plugin-sdk/app"
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import type { Side } from "../../contracts/changes"
+import { maxSelectedPaths, type Side } from "../../contracts/changes"
 import { serverContract } from "../../contracts/server"
 import { ChangeList } from "../change-tree/list"
 import {
   buildChangeTree,
-  findSelectedIndex,
   initialTreeState,
   pinSelection,
-  toSelectedPath,
+  toSelectedPaths,
   toVisibleRows,
   type TreeState,
 } from "../change-tree/tree"
@@ -211,10 +210,6 @@ function Sieve({
     [stagedTree, states.staged.collapsed],
   )
   const rows = { unstaged: unstagedRows, staged: stagedRows }
-  const selectedIndexes = {
-    unstaged: findSelectedIndex(unstagedRows, states.unstaged.selection),
-    staged: findSelectedIndex(stagedRows, states.staged.selection),
-  }
 
   const activeSideRef = useRef(activeSide)
   useEffect(() => {
@@ -243,7 +238,7 @@ function Sieve({
     if (wasOpen && !isCommitOpen) focusActiveList()
   }, [isCommitOpen, focusActiveList])
 
-  // Keeps each selection on the row it shows, so that the next refresh of the changes starts from it.
+  // Keeps each cursor on the row it shows, so that the next refresh of the changes starts from it.
   useEffect(() => {
     setStates(current => {
       const unstaged = pinSelection(unstagedRows, current.unstaged)
@@ -260,7 +255,6 @@ function Sieve({
 
   const placeholder =
     changes !== null ? "No changes" : status.error === null ? "Loading…" : "Not available"
-  const activeRow = rows[activeSide][selectedIndexes[activeSide]]
 
   const stagedCount = changes === null ? null : changes.stagedCount
   // Opens even with nothing staged, to amend the last commit's message.
@@ -281,25 +275,27 @@ function Sieve({
       isAmendDropped: draft.amendOf === state.draft.amendOf && state.isAmendDropped,
     }))
   // Moves the changes on `side` at `paths`, or all of them, to the other list, and shows why when git refuses.
-  const moveChanges = (side: Side, paths: [string] | "all") => {
+  const moveChanges = (side: Side, paths: readonly string[] | "all") => {
+    const fallbackMessage = side === "unstaged" ? "Could not stage" : "Could not unstage"
+    if (paths !== "all" && paths.length > maxSelectedPaths) {
+      experimental_showErrorToast({
+        error: new Error(`Select at most ${maxSelectedPaths} entries to move them at once.`),
+        fallbackMessage,
+      })
+      return
+    }
     move
-      .mutate({ environmentId, side, paths })
+      .mutate({ environmentId, side, paths: paths === "all" ? paths : [...paths] })
       .then(result => {
         if (result.outcome !== "moved") throw new Error(result.message)
       })
-      .catch((error: unknown) =>
-        experimental_showErrorToast({
-          error,
-          fallbackMessage: side === "unstaged" ? "Could not stage" : "Could not unstage",
-        }),
-      )
+      .catch((error: unknown) => experimental_showErrorToast({ error, fallbackMessage }))
   }
   const renderList = (side: Side, title: string) => (
     <ChangeList
       title={title}
       count={changes === null ? null : changes[side].length}
       rows={rows[side]}
-      selectedIndex={selectedIndexes[side]}
       placeholder={placeholder}
       state={states[side]}
       onStateChange={state => setStates(current => ({ ...current, [side]: state }))}
@@ -312,10 +308,8 @@ function Sieve({
           opener.open(node.change.path)
         }
       }}
-      onCopy={({ node }) => {
-        if (node.kind === "file") copyPath.copy(node.change.path)
-      }}
-      onMove={row => moveChanges(side, [toSelectedPath(row.node)])}
+      onCopy={copyPath.copy}
+      onMove={paths => moveChanges(side, paths)}
       onMoveAll={() => moveChanges(side, "all")}
       onToggleView={toggleDiffView}
       onZoomDiff={zoomDiff}
@@ -397,12 +391,12 @@ function Sieve({
             <DiffPane
               environmentId={environmentId}
               side={activeSide}
-              path={activeRow === undefined ? null : toSelectedPath(activeRow.node)}
+              paths={toSelectedPaths(rows[activeSide], states[activeSide])}
               enabled={isVisible}
               view={preferences}
               headers={{
                 opener,
-                copiedPath: copyPath.copiedPath,
+                copiedPaths: copyPath.copiedPaths,
                 onCopy: copyPath.copy,
               }}
             />

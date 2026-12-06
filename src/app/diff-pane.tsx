@@ -1,4 +1,4 @@
-// The diff of the selected file or directory on one side of the index.
+// The diffs of the selected files and directories on one side of the index.
 
 import {
   experimental_Diff as Diff,
@@ -7,7 +7,7 @@ import {
 } from "@get-bb/plugin-sdk/app"
 import { type CSSProperties, type ReactNode, useRef } from "react"
 
-import type { Diffs, FileDiff, Side } from "../contracts/changes"
+import { type Diffs, type FileDiff, maxSelectedPaths, type Side } from "../contracts/changes"
 import { serverContract } from "../contracts/server"
 
 import type { FileOpener } from "./open-file"
@@ -17,8 +17,8 @@ import { WithTooltip } from "./with-tooltip"
 interface DiffPaneProps {
   environmentId: string
   side: Side
-  /** The selected file, or directory with a trailing slash, or null when the active list has no changes. */
-  path: string | null
+  /** The selected files, and directories with a trailing slash, or none when the active list has no changes. */
+  paths: readonly string[]
   /** Whether to read the diff: false while the tab is hidden. */
   enabled: boolean
   /** How the diffs show. */
@@ -48,31 +48,35 @@ function toDiffFontStyle(size: number) {
 const zoomedDiffClass =
   "**:[--diffs-font-size:var(--git-sieve-diff-font-size)]! **:[--diffs-line-height:var(--git-sieve-diff-line-height)]!"
 
-/** The actions of a file's header, and the path that was just copied, which its header marks. */
+/** The actions of a file's header, and the paths that were just copied, which their headers mark. */
 interface FileHeaderActions {
   opener: FileOpener
-  copiedPath: string | null
-  onCopy(path: string): void
+  copiedPaths: ReadonlySet<string>
+  onCopy(paths: readonly string[]): void
 }
 
 /**
- * Shows the diffs of the changes at `path` on `side`.
+ * Shows the diffs of the changes at `paths` on `side`.
  *
  * While the next selection of the same list loads, it keeps the previous diffs on screen, dimmed, which avoids a flash of the loading state on every move; after a switch of lists it shows the loading state, since the other side's patch of the same file would look like this side's.
  */
-export function DiffPane({ environmentId, side, path, enabled, view, headers }: DiffPaneProps) {
+export function DiffPane({ environmentId, side, paths, enabled, view, headers }: DiffPaneProps) {
+  const isSendable = paths.length > 0 && paths.length <= maxSelectedPaths
   const query = experimental_useRpcQuery({
     contract: serverContract,
     method: "diff",
-    // The query is disabled without a path, so the empty selection is never sent.
-    input: { environmentId, side, paths: path === null ? [] : [path] },
-    enabled: enabled && path !== null,
+    // The query is disabled for a selection that the request does not take, so it is never sent.
+    input: { environmentId, side, paths: [...paths] },
+    enabled: enabled && isSendable,
   })
   const listKey = `${environmentId}\0${side}`
   const last = useRef<{ listKey: string; data: NonNullable<typeof query.data> } | null>(null)
   if (query.data !== undefined) last.current = { listKey, data: query.data }
 
-  if (path === null) return <Message>No changes</Message>
+  if (paths.length === 0) return <Message>No changes</Message>
+  if (!isSendable) {
+    return <Message>Select at most {maxSelectedPaths} entries to see their diffs.</Message>
+  }
   if (query.data === undefined) {
     if (query.error !== null) return <Message isError>{query.error.message}</Message>
     // Another selection's diffs stand in only while this one's first read is in progress, not while it waits for the connection.
@@ -147,7 +151,7 @@ function FileDiffView({
   view: DiffView
   headers: FileHeaderActions
 }) {
-  const isCopied = headers.copiedPath === file.path
+  const isCopied = headers.copiedPaths.has(file.path)
   return (
     <div className="overflow-clip rounded-lg border border-border">
       <div className="flex items-center gap-1.5 border-b border-border bg-surface-raised px-3 py-1.5">
@@ -161,7 +165,7 @@ function FileDiffView({
           <button
             type="button"
             tabIndex={-1}
-            onClick={() => headers.onCopy(file.path)}
+            onClick={() => headers.onCopy([file.path])}
             // Right to left, so that a long path loses its start to the ellipsis and keeps the file name; `bdi dir="ltr"` keeps the path itself left to right.
             className="min-w-0 cursor-pointer truncate text-left font-mono text-xs text-file-accent [direction:rtl] hover:underline"
           >

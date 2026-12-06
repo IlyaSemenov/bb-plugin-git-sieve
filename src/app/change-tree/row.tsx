@@ -1,10 +1,12 @@
 // One row of a change tree: a directory with its chevron, or a file with its status badge.
 
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app"
+import type { MouseEvent } from "react"
 
 import type { ChangeKind } from "../../contracts/changes"
 import { WithTooltip } from "../with-tooltip"
 
+import { isPlainClick } from "./keys"
 import type { TreeRow } from "./tree"
 
 /** The glyph, colors, and description of a file row's status badge. */
@@ -39,16 +41,17 @@ interface TreeRowViewProps {
   /** Whether the diff pane shows this row's changes: it is selected in the active list. */
   isHighlighted: boolean
   isCollapsed: boolean
-  onSelect(): void
+  /** Called on a press of a mouse button on the row, with the event that tells its modifier keys. */
+  onSelect(event: MouseEvent): void
   onToggle(): void
-  /** Called on a double click of a file, which moves it to the other list. */
+  /** Called on a double click of a file without modifier keys, which moves it to the other list. */
   onMove(): void
 }
 
 /**
  * A row of a change tree, absolutely positioned at `top`.
  *
- * The row whose changes the diff pane shows stays marked wherever the focus is: in the accent color while its list has the focus, in gray while not.
+ * The rows whose changes the diff pane shows stay marked wherever the focus is: in the accent color while their list has the focus, in gray while not.
  */
 export function TreeRowView({
   id,
@@ -76,7 +79,12 @@ export function TreeRowView({
       aria-selected={isSelected}
       aria-expanded={node.kind === "directory" ? !isCollapsed : undefined}
       onMouseDown={onSelect}
-      onDoubleClick={node.kind === "directory" ? onToggle : onMove}
+      onDoubleClick={event => {
+        // Two quick clicks with a modifier, such as a ⌘-click that undoes another, change the selection only.
+        if (!isPlainClick(event)) return
+        if (node.kind === "directory") onToggle()
+        else onMove()
+      }}
       style={{ top, height: rowHeight, paddingLeft: `${0.5 + depth}rem` }}
       className={`absolute inset-x-0 flex cursor-default items-center pr-3 whitespace-nowrap text-foreground ${
         isHighlighted
@@ -89,6 +97,8 @@ export function TreeRowView({
         <>
           <span
             onMouseDown={event => {
+              // Lets the row handle a click with modifiers.
+              if (!isPlainClick(event)) return
               event.stopPropagation()
               onToggle()
             }}

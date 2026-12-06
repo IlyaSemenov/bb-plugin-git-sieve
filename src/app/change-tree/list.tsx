@@ -1,16 +1,32 @@
 // A keyboard-driven tree of the changes on one side of the index.
 
-import { type KeyboardEvent, type RefObject, useEffect, useId, useState } from "react"
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react"
 
 import { diffViewKeys, type DiffViewOption, type DiffZoom, diffZoomKeys } from "../preferences"
+import { isApple } from "../shortcuts"
 import { sieveListProps } from "../sieve/focus"
 
-import { toListEnterAction } from "./keys"
+import { isSelectAllPress, toListEnterAction, toRowClickAction } from "./keys"
 import { rowHeight, TreeRowView } from "./row"
 import {
+  extendSelection,
+  findCursorIndex,
+  findSelectedIndexes,
   moveInTree,
+  selectAllRows,
   selectRow,
   toggleDirectory,
+  toggleRow,
+  toSelectedPath,
+  toSelectedPaths,
   type TreeMove,
   type TreeRow,
   type TreeState,
@@ -45,7 +61,6 @@ interface ChangeListProps {
   count: number | null
   /** The visible rows of the tree. */
   rows: readonly TreeRow[]
-  selectedIndex: number
   /** What the list says when it has no rows. */
   placeholder: string
   state: TreeState
@@ -60,14 +75,14 @@ interface ChangeListProps {
   onScrollDiff(direction: 1 | -1): void
   /** Called on Esc, which leaves the lists for the thread's composer. */
   onEscape(): void
-  /** Called on Enter, and on a double click of a file, with the row to move to the other list. */
-  onMove(row: TreeRow): void
+  /** Called on Enter with the paths of the selected entries, and on a double click of a file with its path, to move them to the other list. */
+  onMove(paths: readonly string[]): void
   /** Called on Shift+Enter, which moves every entry of the list to the other list. */
   onMoveAll(): void
-  /** Called on O with the selected row, to open its file. */
+  /** Called on O with the selected row, while it alone is selected, to open its file. */
   onOpen(row: TreeRow): void
-  /** Called on C with the selected row, to copy the path of its file. */
-  onCopy(row: TreeRow): void
+  /** Called on C with the paths of the selected files, to copy them. */
+  onCopy(paths: readonly string[]): void
   /** Called on ⌘Enter (Ctrl+Enter on Windows and Linux), which opens the commit panel. */
   onCommit(): void
   /** Called on W, U, and L, which toggle how the diff shows. */
@@ -78,12 +93,11 @@ interface ChangeListProps {
   listRef: RefObject<HTMLDivElement | null>
 }
 
-/** A tree of the changes on one side, which takes focus and moves its selection with the arrow keys. */
+/** A tree of the changes on one side, which takes focus, moves its cursor with the arrow keys, and selects several entries with Shift, ⌘, and ⌘A. */
 export function ChangeList({
   title,
   count,
   rows,
-  selectedIndex,
   placeholder,
   state,
   onStateChange,
@@ -103,6 +117,10 @@ export function ChangeList({
 }: ChangeListProps) {
   const id = useId()
   const [view, setView] = useState({ top: 0, height: 0 })
+  // Kept between renders, which scrolling makes on every move of the view.
+  const cursorIndex = useMemo(() => findCursorIndex(rows, state.cursor), [rows, state.cursor])
+  const selectedIndexes = useMemo(() => findSelectedIndexes(rows, state), [rows, state])
+  const selectedSet = useMemo(() => new Set(selectedIndexes), [selectedIndexes])
 
   useEffect(() => {
     const element = listRef.current
@@ -119,17 +137,17 @@ export function ChangeList({
     return () => observer.disconnect()
   }, [listRef])
 
-  // Scrolls the selected row into view; the scroll event then renders the rows around it.
-  const scrollToSelection = () => {
+  // Scrolls the cursor's row into view; the scroll event then renders the rows around it.
+  const scrollToCursor = () => {
     const element = listRef.current
-    if (element === null || selectedIndex === -1) return
-    const top = selectedIndex * rowHeight
+    if (element === null || cursorIndex === -1) return
+    const top = cursorIndex * rowHeight
     if (top < element.scrollTop) element.scrollTop = top
     else if (top + rowHeight > element.scrollTop + element.clientHeight) {
       element.scrollTop = top + rowHeight - element.clientHeight
     }
   }
-  useEffect(scrollToSelection, [listRef, selectedIndex])
+  useEffect(scrollToCursor, [listRef, cursorIndex])
 
   const onKeyDown = (event: KeyboardEvent) => {
     const enterAction = toListEnterAction(event)
@@ -141,17 +159,30 @@ export function ChangeList({
       else if (enterAction === "moveAll") {
         if (rows.length > 0) onMoveAll()
       } else {
-        const row = rows[selectedIndex]
-        if (row !== undefined) onMove(row)
+        const paths = toSelectedPaths(rows, state)
+        if (paths.length > 0) onMove(paths)
       }
       return
     }
-    if (event.metaKey || event.ctrlKey || event.altKey) return
-    const fileAction = { o: onOpen, c: onCopy }[event.key.toLowerCase()]
-    if (fileAction !== undefined) {
+    if (isSelectAllPress(event, isApple)) {
       event.preventDefault()
-      const row = rows[selectedIndex]
-      if (row !== undefined) fileAction(row)
+      onStateChange(selectAllRows(rows, state))
+      return
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (event.key.toLowerCase() === "o") {
+      event.preventDefault()
+      // Among several selected rows, no one row is the one to open.
+      if (selectedIndexes.length === 1) onOpen(rows[selectedIndexes[0]!]!)
+      return
+    }
+    if (event.key.toLowerCase() === "c") {
+      event.preventDefault()
+      const paths = selectedIndexes.flatMap(index => {
+        const { node } = rows[index]!
+        return node.kind === "file" ? [node.change.path] : []
+      })
+      if (paths.length > 0) onCopy(paths)
       return
     }
     const viewOption = viewOptionsByKey[event.key.toLowerCase()]
@@ -185,15 +216,22 @@ export function ChangeList({
     const move = movesByKey[event.key]
     if (move === undefined) return
     event.preventDefault()
-    onStateChange(moveInTree(rows, state, move))
+    onStateChange(moveInTree(rows, state, move, { extend: event.shiftKey }))
+  }
+
+  const selectOnClick = (index: number, event: MouseEvent) => {
+    const action = toRowClickAction(event, isApple)
+    if (action === "extend") onStateChange(extendSelection(rows, state, index))
+    else if (action === "toggle") onStateChange(toggleRow(rows, state, index))
+    else if (action === "select") onStateChange(selectRow(rows, state, index))
   }
 
   const first = Math.max(0, Math.floor(view.top / rowHeight) - overscanRows)
   const last = Math.min(rows.length, Math.ceil((view.top + view.height) / rowHeight) + overscanRows)
   const indexes = Array.from({ length: last - first }, (_, offset) => first + offset)
-  // The selected row stays rendered even out of view, since `aria-activedescendant` names it.
-  if (selectedIndex !== -1 && (selectedIndex < first || selectedIndex >= last)) {
-    indexes.push(selectedIndex)
+  // The cursor's row stays rendered even out of view, since `aria-activedescendant` names it.
+  if (cursorIndex !== -1 && (cursorIndex < first || cursorIndex >= last)) {
+    indexes.push(cursorIndex)
   }
 
   return (
@@ -221,18 +259,20 @@ export function ChangeList({
         role="tree"
         {...sieveListProps}
         aria-label={title}
-        aria-activedescendant={selectedIndex === -1 ? undefined : `${id}-${selectedIndex}`}
+        aria-multiselectable
+        aria-activedescendant={cursorIndex === -1 ? undefined : `${id}-${cursorIndex}`}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onFocus={() => {
-          // The list may have scrolled away from the selection while it was hidden or unfocused.
-          scrollToSelection()
+          // The list may have scrolled away from the cursor while it was hidden or unfocused.
+          scrollToCursor()
           onFocus()
         }}
         onScroll={event =>
           setView({ top: event.currentTarget.scrollTop, height: event.currentTarget.clientHeight })
         }
-        className="group/tree min-h-0 flex-1 overflow-auto text-xs outline-none"
+        // Without text selection, which a Shift+click would otherwise extend.
+        className="group/tree min-h-0 flex-1 overflow-auto text-xs outline-none select-none"
       >
         {rows.length === 0 ? (
           <p className="px-3 py-1 text-muted-foreground">{placeholder}</p>
@@ -246,11 +286,11 @@ export function ChangeList({
                   id={`${id}-${index}`}
                   row={row}
                   top={index * rowHeight}
-                  isSelected={index === selectedIndex}
-                  isHighlighted={isActive && index === selectedIndex}
+                  isSelected={selectedSet.has(index)}
+                  isHighlighted={isActive && selectedSet.has(index)}
                   isCollapsed={state.collapsed.has(row.node.key)}
-                  onSelect={() => onStateChange(selectRow(rows, state, index))}
-                  onMove={() => onMove(row)}
+                  onSelect={event => selectOnClick(index, event)}
+                  onMove={() => onMove([toSelectedPath(row.node)])}
                   onToggle={() =>
                     onStateChange(selectRow(rows, toggleDirectory(state, row.node.key), index))
                   }

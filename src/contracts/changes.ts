@@ -65,7 +65,7 @@ export function toWorkspacePath(path: string, workspacePrefix: string) {
 }
 
 /** The most paths one request may select. */
-const maxSelectedPaths = 500
+export const maxSelectedPaths = 500
 
 /**
  * The selected files and directories of a request, such as a diff, relative to the repository root.

@@ -31,9 +31,18 @@ export interface TreeRow {
   siblingCount: number
 }
 
-/** What a change list remembers: the key of the selected row and the keys of collapsed directories. */
+/**
+ * What a change list remembers: its cursor, its selection, and the keys of collapsed directories.
+ *
+ * The cursor is the row that the arrow keys and a Shift range move from; a ⌘click can take it out of the selection.
+ */
 export interface TreeState {
-  selection: string | null
+  /** The key of the cursor's row, or null before the first selection, when it is the first file. */
+  cursor: string | null
+  /** The keys of the selected rows, or null when the cursor's row alone is selected. */
+  selected: ReadonlySet<string> | null
+  /** The key of the row that a Shift range starts from, or null when it starts from the cursor. */
+  anchor: string | null
   collapsed: ReadonlySet<string>
 }
 
@@ -41,7 +50,12 @@ export interface TreeState {
 export type TreeMove = "up" | "down" | "first" | "last" | "collapse" | "expand"
 
 /** The initial state of a change list: every directory expanded, the first file to be selected. */
-export const initialTreeState: TreeState = { selection: null, collapsed: new Set() }
+export const initialTreeState: TreeState = {
+  cursor: null,
+  selected: null,
+  anchor: null,
+  collapsed: new Set(),
+}
 
 interface DirectoryDraft {
   directories: Map<string, DirectoryDraft>
@@ -158,19 +172,19 @@ export function toVisibleRows(tree: readonly TreeNode[], collapsed: ReadonlySet<
 }
 
 /**
- * Finds the index of the selected row, or -1 when there are no rows.
+ * Finds the index of the cursor's row, or -1 when there are no rows.
  *
- * Without a selection it is the first file.
- * When the selected row is gone, such as a file that got staged, it is the first file that the tree places after it, or the last file when none is; the index of the row would skip one when its parent directory is gone too.
+ * Without a cursor it is the first file.
+ * When the cursor's row is gone, such as a file that got staged, it is the first file that the tree places after it, or the last file when none is; the index of the row would skip one when its parent directory is gone too.
  * It passes over directories, so that a review goes on file by file; only when collapsed directories hide every file does it fall to the next directory, or the last one when none follows.
  */
-export function findSelectedIndex(rows: readonly TreeRow[], selection: string | null) {
+export function findCursorIndex(rows: readonly TreeRow[], cursor: string | null) {
   if (rows.length === 0) return -1
   const isFile = ({ node }: TreeRow) => node.kind === "file"
-  if (selection === null) return Math.max(0, rows.findIndex(isFile))
-  const index = rows.findIndex(({ node }) => node.key === selection)
+  if (cursor === null) return Math.max(0, rows.findIndex(isFile))
+  const index = rows.findIndex(({ node }) => node.key === cursor)
   if (index !== -1) return index
-  const isAfter = ({ node }: TreeRow) => compareTreeOrder(node.key, selection) > 0
+  const isAfter = ({ node }: TreeRow) => compareTreeOrder(node.key, cursor) > 0
   const nextFile = rows.findIndex(row => isFile(row) && isAfter(row))
   if (nextFile !== -1) return nextFile
   for (let last = rows.length - 1; last >= 0; last--) if (isFile(rows[last]!)) return last
@@ -178,20 +192,136 @@ export function findSelectedIndex(rows: readonly TreeRow[], selection: string | 
   return next === -1 ? rows.length - 1 : next
 }
 
-/**
- * Pins the selection to the row that {@link findSelectedIndex} shows, so that the next change of the rows keeps it rather than a row that the tree places after a gone one.
- *
- * It returns `state` itself when the selection already names that row, or there are no rows.
- */
-export function pinSelection(rows: readonly TreeRow[], state: TreeState): TreeState {
-  const index = findSelectedIndex(rows, state.selection)
-  if (index === -1) return state
-  return state.selection === rows[index]!.node.key ? state : selectRow(rows, state, index)
+/** Finds the indexes of the rows whose keys are in `keys` and of the rows in their directories, which a request for a directory includes. */
+function findIndexesWithin(rows: readonly TreeRow[], keys: ReadonlySet<string>) {
+  const isSelected: boolean[] = []
+  const indexes: number[] = []
+  for (const [index, { node, parentIndex }] of rows.entries()) {
+    // A parent row comes before its children, so its own flag is set by then.
+    isSelected[index] = keys.has(node.key) || (parentIndex !== -1 && isSelected[parentIndex]!)
+    if (isSelected[index]) indexes.push(index)
+  }
+  return indexes
 }
 
-/** Selects the row at `index`. */
+/**
+ * Finds the indexes of the selected rows, in the order of the rows, or none when there are no rows.
+ *
+ * Among several selected rows, a selected directory selects the rows in it too, including those that appear after the selection, since a request for the directory includes them.
+ * The cursor's row alone shows as one row, so that a directory that the arrow keys reach does not highlight its contents.
+ * When no selected row is among `rows`, the cursor's row stands for the selection, so that a list with rows always has one.
+ */
+export function findSelectedIndexes(rows: readonly TreeRow[], state: TreeState) {
+  const cursorIndex = findCursorIndex(rows, state.cursor)
+  if (cursorIndex === -1) return []
+  if (state.selected !== null) {
+    const indexes = findIndexesWithin(rows, state.selected)
+    if (indexes.length > 0) return indexes
+  }
+  return [cursorIndex]
+}
+
+/** Finds the indexes of the rows in the directory at `index`, which follow it deeper than it. */
+function findDescendantIndexes(rows: readonly TreeRow[], index: number) {
+  const indexes: number[] = []
+  const { depth } = rows[index]!
+  for (let next = index + 1; next < rows.length && rows[next]!.depth > depth; next++) {
+    indexes.push(next)
+  }
+  return indexes
+}
+
+/** Finds the indexes of the directories that hold the row at `index`. */
+function findAncestorIndexes(rows: readonly TreeRow[], index: number) {
+  const indexes: number[] = []
+  for (let parent = rows[index]!.parentIndex; parent !== -1; parent = rows[parent]!.parentIndex) {
+    indexes.push(parent)
+  }
+  return indexes
+}
+
+/** The keys of the rows at `indexes`. */
+function toRowKeys(rows: readonly TreeRow[], indexes: Iterable<number>): ReadonlySet<string> {
+  return new Set([...indexes].map(index => rows[index]!.node.key))
+}
+
+/**
+ * Pins the cursor to the row that {@link findCursorIndex} shows, so that the next change of the rows keeps it rather than a row that the tree places after a gone one, and drops the selected rows that are gone.
+ *
+ * The cursor moves to the row that takes its place without selecting it, while other selected rows remain; when none remains, such as after a move of the selected rows, that row is selected alone.
+ * It returns `state` itself when nothing changes, or there are no rows.
+ */
+export function pinSelection(rows: readonly TreeRow[], state: TreeState): TreeState {
+  const index = findCursorIndex(rows, state.cursor)
+  if (index === -1) return state
+  const cursor = rows[index]!.node.key
+  if (state.selected === null) {
+    return state.cursor === cursor ? state : selectRow(rows, state, index)
+  }
+  const keys = new Set(rows.map(({ node }) => node.key))
+  const selected = new Set([...state.selected].filter(key => keys.has(key)))
+  if (selected.size === 0) return selectRow(rows, state, index)
+  if (state.cursor === cursor && selected.size === state.selected.size) return state
+  return { ...state, cursor, selected }
+}
+
+/** Moves the cursor to the row at `index` and selects that row alone. */
 export function selectRow(rows: readonly TreeRow[], state: TreeState, index: number): TreeState {
-  return { ...state, selection: rows[index]!.node.key }
+  return { ...state, cursor: rows[index]!.node.key, selected: null, anchor: null }
+}
+
+/** Moves the cursor to the row at `index` and selects the rows from the anchor to it, as Shift does, with the rows of the directories among them. */
+export function extendSelection(
+  rows: readonly TreeRow[],
+  state: TreeState,
+  index: number,
+): TreeState {
+  const cursorIndex = findCursorIndex(rows, state.cursor)
+  if (cursorIndex === -1) return state
+  const anchorIndex = rows.findIndex(({ node }) => node.key === state.anchor)
+  // An anchor that is gone, or was never set, gives way to the cursor.
+  const from = anchorIndex === -1 ? cursorIndex : anchorIndex
+  const range = rows.slice(Math.min(from, index), Math.max(from, index) + 1)
+  const selected = findIndexesWithin(rows, new Set(range.map(({ node }) => node.key)))
+  return {
+    ...state,
+    cursor: rows[index]!.node.key,
+    anchor: rows[from]!.node.key,
+    selected: toRowKeys(rows, selected),
+  }
+}
+
+/**
+ * Moves the cursor to the row at `index` and adds that row to the selection, or removes it, as ⌘ does; the last selected row stays selected.
+ *
+ * It selects the rows of each selected directory first, so that a row in a selected directory counts as selected.
+ * A removed row takes its directories out of the selection, and their other rows stay selected.
+ */
+export function toggleRow(rows: readonly TreeRow[], state: TreeState, index: number): TreeState {
+  const key = rows[index]!.node.key
+  const selected = new Set(
+    findIndexesWithin(rows, toRowKeys(rows, findSelectedIndexes(rows, state))),
+  )
+  const own = [index, ...findDescendantIndexes(rows, index)]
+  if (selected.has(index)) {
+    for (const removed of [...own, ...findAncestorIndexes(rows, index)]) selected.delete(removed)
+  } else {
+    for (const added of own) selected.add(added)
+  }
+  if (selected.size === 0) return selectRow(rows, state, index)
+  return { ...state, cursor: key, anchor: key, selected: toRowKeys(rows, selected) }
+}
+
+/** Selects every row, keeping the cursor where it is. */
+export function selectAllRows(rows: readonly TreeRow[], state: TreeState): TreeState {
+  const cursorIndex = findCursorIndex(rows, state.cursor)
+  if (cursorIndex === -1) return state
+  // Pins the cursor, so that the state names the row that the arrow keys move from.
+  return {
+    ...state,
+    cursor: rows[cursorIndex]!.node.key,
+    selected: new Set(rows.map(({ node }) => node.key)),
+  }
 }
 
 /** Collapses the directory `key` when it is expanded, and expands it otherwise. */
@@ -204,21 +334,29 @@ export function toggleDirectory(state: TreeState, key: string): TreeState {
 /**
  * Applies a keyboard move to the state of a change list whose visible rows are `rows`.
  *
- * `expand` opens a collapsed directory or steps into an expanded one; `collapse` closes an expanded directory or steps out to the parent.
+ * `up`, `down`, `first`, and `last` select the row they reach alone, or with `extend`, as Shift does, the rows from the anchor to it.
+ * `expand` opens a collapsed directory or steps into an expanded one; `collapse` closes an expanded directory or steps out to the parent; both select the row they leave the cursor on alone.
  */
-export function moveInTree(rows: readonly TreeRow[], state: TreeState, move: TreeMove): TreeState {
-  const index = findSelectedIndex(rows, state.selection)
+export function moveInTree(
+  rows: readonly TreeRow[],
+  state: TreeState,
+  move: TreeMove,
+  { extend = false }: { extend?: boolean } = {},
+): TreeState {
+  const index = findCursorIndex(rows, state.cursor)
   if (index === -1) return state
   const { node, parentIndex } = rows[index]!
+  const reach = (target: number) =>
+    extend ? extendSelection(rows, state, target) : selectRow(rows, state, target)
   switch (move) {
     case "up":
-      return selectRow(rows, state, Math.max(0, index - 1))
+      return reach(Math.max(0, index - 1))
     case "down":
-      return selectRow(rows, state, Math.min(rows.length - 1, index + 1))
+      return reach(Math.min(rows.length - 1, index + 1))
     case "first":
-      return selectRow(rows, state, 0)
+      return reach(0)
     case "last":
-      return selectRow(rows, state, rows.length - 1)
+      return reach(rows.length - 1)
     case "expand":
       if (node.kind !== "directory") return selectRow(rows, state, index)
       if (state.collapsed.has(node.key))
@@ -236,4 +374,17 @@ export function moveInTree(rows: readonly TreeRow[], state: TreeState, move: Tre
 /** The path that a request names to select `node`, such as for its diff or to stage it: a file's path, or a directory's with a trailing slash, which selects every change in it. */
 export function toSelectedPath(node: TreeNode) {
   return node.kind === "directory" ? `${node.path}/` : node.change.path
+}
+
+/** The paths that a request names to select the selected rows, in their order: the {@link toSelectedPath} of each, except a row in a selected directory, whose path covers it. */
+export function toSelectedPaths(rows: readonly TreeRow[], state: TreeState) {
+  const indexes = findSelectedIndexes(rows, state)
+  const selected = new Set(indexes)
+  const isCovered = (index: number) => {
+    for (let parent = rows[index]!.parentIndex; parent !== -1; parent = rows[parent]!.parentIndex) {
+      if (selected.has(parent)) return true
+    }
+    return false
+  }
+  return indexes.filter(index => !isCovered(index)).map(index => toSelectedPath(rows[index]!.node))
 }
