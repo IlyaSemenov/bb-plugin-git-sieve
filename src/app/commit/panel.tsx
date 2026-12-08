@@ -131,7 +131,7 @@ export function CommitPanel({
             id={errorHeadingId}
             className="flex min-w-0 items-center gap-1 text-xs font-medium text-destructive"
           >
-            <Icon name="TriangleAlert" className="size-3.5 shrink-0" aria-hidden />
+            <Icon name="AlertTriangle" className="size-3.5 shrink-0" aria-hidden />
             {/* Wraps rather than truncates in a narrow panel, since "unknown" decides whether to try again. */}
             <span>{error.isOutcomeUnknown ? "Commit outcome unknown" : "Commit failed"}</span>
           </span>
