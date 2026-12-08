@@ -10,6 +10,8 @@ Unlike marking a file as viewed, staging keeps a copy of the file as you staged 
 When something needs work, ask the agent to fix it, and review the updated diff.
 Ask the agent not to stage or commit on its own, or its changes skip your review.
 
+> The screenshot does not yet show the sync bar with [Fetch, Pull, and Push](#fetch-pull-and-push) buttons.
+
 ## Install
 
 ```sh
