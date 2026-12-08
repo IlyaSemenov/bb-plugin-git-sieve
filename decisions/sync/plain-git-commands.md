@@ -9,8 +9,13 @@ Pull and Push run once the user confirms them in a modal dialog with the confirm
 The dialog shows the command and, when available, how the branch stands against its upstream, in the words of `git status`.
 It offers the options of the command, each of which adds its arguments, such as Force with lease, which adds `--force-with-lease` to Push.
 Pull offers three choices, so that a pull of diverged branches needs no change of the configuration: As configured, which adds no argument, Merge, which adds `--no-rebase`, and Rebase, which adds `--rebase`.
-Each time the dialog opens, its options add no arguments, with As configured chosen for Pull and the boxes of Push unchecked, so that Push adds `--force-with-lease` only when the user checks it again.
-For a branch without an upstream, Push also offers Set upstream, which adds `--set-upstream <remote> HEAD` with the remote that the user picks, preselecting `origin` when the repository has it.
+For a branch without an upstream, Push also offers Set upstream, which adds `--set-upstream <remote> HEAD` with the remote that the user picks.
+
+The dialog opens with the choices that it last confirmed in the environment: Pull's way to reconcile, and the remote of the last Push with Set upstream.
+The browser's local storage keeps each choice under a key of its own for the environment, so that every thread of a checkout shares the choices, and windows that confirm Pull and Push at once update separate keys.
+Set upstream preselects the remembered remote while the repository lists it, or else `origin` when the repository has it, or else the first remote.
+Force with lease and Set upstream start unchecked each time, so that Push adds `--force-with-lease` only when the user checks it again.
+A dialog closed without confirming its command remembers nothing, and a command that git then refuses keeps what the dialog confirmed.
 
 The status read lists the remotes of the repository beside the upstream, so that the dialog offers them as it opens.
 
@@ -29,8 +34,14 @@ Pull and Push show the commits behind and ahead of the upstream, which `git stat
   The counts would stay fresh, but each open tab would contact the remote every few minutes, and a fetch that the user did not see may let `git push --force-with-lease` without an expected value overwrite the commits it fetched.
 - **Pull and Push on a click, without a dialog**, as Fetch runs.
   It saves a keypress per command, but a misclick on Push publishes the branch and can start a CI pipeline or a deploy, and one on Pull merges or rebases the branch.
-- **Options that the dialog remembers from the last command**, as some Git clients keep them.
-  A user who always pulls with the same option checks it once, but a forced push stays checked for the pushes after it, when a misclick overwrites the remote branch.
+- **Every option remembered from the last command**, Force with lease too, as some Git clients keep them.
+  A user who always force-pushes checks it once, but a forced push stays checked for the pushes after it, when a misclick overwrites the remote branch.
+- **Options that start afresh each time the dialog opens.**
+  The dialog always shows the plain command and keeps nothing in storage, but a user whose repository pulls with rebase chooses it on every pull.
+- **Choices remembered for the whole browser** rather than for each environment.
+  A choice follows the user to every repository, but a rebase chosen in one repository applies to another whose team merges.
+- **Choices remembered in memory alone, or in the plugin's storage on the bb server.**
+  Memory needs no storage but forgets the choices on each reload of bb or of the plugin; the server's storage follows the user to another browser, but the dialog would wait for a read before it opens.
 - **A Rebase checkbox for Pull instead of three choices**, as some Git clients offer.
   It takes less space, but its two states cover only two of the three commands, `git pull`, `git pull --no-rebase`, and `git pull --rebase`, so it either cannot merge explicitly or cannot leave the choice to the configuration.
 - **A dropdown beside Pull and Push for their variants**, such as Pull with Rebase and Push with Force Lease.

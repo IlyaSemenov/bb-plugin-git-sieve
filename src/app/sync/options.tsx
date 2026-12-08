@@ -24,7 +24,7 @@ const reconcileChoices = [
   },
 ] as const
 
-/** Returns the remote that Set upstream selects at first: `origin` if present, otherwise the first listed remote. */
+/** Returns the remote that Set upstream selects without a remembered one: `origin` if present, otherwise the first listed remote. */
 function toDefaultRemote(remotes: readonly string[]) {
   return remotes.includes("origin") ? "origin" : remotes[0]
 }
@@ -34,6 +34,7 @@ export function SyncOptions({
   request,
   upstream,
   remotes,
+  rememberedRemote,
   onChange,
 }: {
   request: SyncRequest
@@ -41,10 +42,12 @@ export function SyncOptions({
   upstream: Upstream | undefined
   /** The remotes of the repository, or undefined until a status is read. */
   remotes: readonly string[] | undefined
+  /** The remote of the last Push that the dialog confirmed with Set upstream in the environment, which Set upstream preselects while the repository lists it, or null. */
+  rememberedRemote: string | null
   onChange(request: SyncRequest): void
 }) {
-  // The remote that the user picked for Set upstream, kept while the option is off, so that turning it on again picks the same one.
-  const [pickedRemote, setPickedRemote] = useState<string | null>(null)
+  // The remote that the user picked for Set upstream, starting with the remembered one, kept while the option is off, so that turning it on again picks the same one.
+  const [pickedRemote, setPickedRemote] = useState(rememberedRemote)
   const reconcileName = useId()
   if (request.command === "pull") {
     return (

@@ -25,13 +25,19 @@ const remoteNameSchema = z
   .min(1)
   .refine(name => !name.startsWith("-"), "A remote name cannot start with a dash.")
 
+/** How a pull reconciles a branch that diverged from its upstream: `merge` by `--no-rebase`, or `rebase` by `--rebase`. */
+export const pullReconcileSchema = z.enum(["merge", "rebase"])
+
+/** How a pull reconciles a branch that diverged from its upstream. */
+type PullReconcile = z.infer<typeof pullReconcileSchema>
+
 /** A git command that exchanges commits with a remote, with the options that the user chose for it. */
 export const syncRequestSchema = z.discriminatedUnion("command", [
   z.object({ command: z.literal("fetch") }),
   z.object({
     command: z.literal("pull"),
-    /** How the pull reconciles a branch that diverged from its upstream, `--no-rebase` for merge or `--rebase`, or null to add neither, so that the configuration decides. */
-    reconcile: z.enum(["merge", "rebase"]).nullable(),
+    /** How the pull reconciles a branch that diverged from its upstream, or null to add no argument, so that the configuration decides. */
+    reconcile: pullReconcileSchema.nullable(),
   }),
   z.object({
     command: z.literal("push"),
@@ -44,14 +50,11 @@ export const syncRequestSchema = z.discriminatedUnion("command", [
 /** A git command that exchanges commits with a remote, with its options. */
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
-/** How a pull reconciles a branch that diverged from its upstream, or null to leave it to the configuration. */
-type PullReconcile = Extract<SyncRequest, { command: "pull" }>["reconcile"]
-
 /** A git command that exchanges commits with a remote: `fetch`, `pull`, or `push`. */
 export type SyncCommand = SyncRequest["command"]
 
 /** The argument of `git pull` for each way to reconcile a diverged branch. */
-const reconcileArgs: Record<NonNullable<PullReconcile>, string> = {
+const reconcileArgs: Record<PullReconcile, string> = {
   merge: "--no-rebase",
   rebase: "--rebase",
 }
