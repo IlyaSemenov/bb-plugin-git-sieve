@@ -23,7 +23,7 @@
 
 ## Sync
 
-- [Fetching, pulling, and pushing with plain git commands](sync/plain-git-commands.md): `git fetch`, `git pull`, and `git push` with no arguments, as in a terminal, rather than arguments or a stash of the plugin's own that make them succeed more often.
+- [Fetching, pulling, and pushing with plain git commands](sync/plain-git-commands.md): `git fetch`, `git pull`, and `git push` with no arguments unless the user chooses an option, as in a terminal, rather than arguments or a stash of the plugin's own that make them succeed more often.
 
 ## UI
 

@@ -99,7 +99,7 @@ export function createGitHandlers(
       if (committed.outcome === "committed") invalidate([toChangesTag(environmentId)])
       return committed.outcome === "not_git_repo" ? notGitRepo : committed
     },
-    sync: async ({ environmentId, command, runId }, { experimental_signal: callSignal }) => {
+    sync: async ({ environmentId, request, runId }, { experimental_signal: callSignal }) => {
       const stop = new AbortController()
       // Kept before the first wait, so that a Cancel right after the click stops the command before it starts.
       syncStops.set(runId, stop)
@@ -110,7 +110,7 @@ export function createGitHandlers(
         signal.throwIfAborted()
         const result = await host.call(
           "sync",
-          { cwd: workspace.cwd, command },
+          { cwd: workspace.cwd, request },
           { hostId: workspace.hostId, signal, timeoutMs: maxLongWriteMs },
         )
         return result.outcome === "not_git_repo" ? notGitRepo : result

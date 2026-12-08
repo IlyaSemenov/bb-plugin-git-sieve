@@ -14,7 +14,7 @@ import {
   workspacePrefixSchema,
 } from "./changes"
 import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
-import { syncCommandSchema, syncResultSchema, upstreamSchema } from "./sync"
+import { syncRequestSchema, syncResultSchema, upstreamSchema } from "./sync"
 
 const environmentIdSchema = z.string().min(1)
 
@@ -79,11 +79,11 @@ export const serverContract = defineRpcContract({
     input: commitInputSchema.extend({ environmentId: environmentIdSchema }),
     output: z.union([commitResultSchema, notApplicableSchema]),
   },
-  /** Runs `git fetch`, `git pull`, or `git push` as the run `runId`, which the frontend chooses; it is `canceled` when `cancelSync` stops it. */
+  /** Runs `git fetch`, `git pull`, or `git push` with the chosen options as the run `runId`, which the frontend chooses; it is `canceled` when `cancelSync` stops it. */
   sync: {
     input: z.object({
       environmentId: environmentIdSchema,
-      command: syncCommandSchema,
+      request: syncRequestSchema,
       runId: syncRunIdSchema,
     }),
     output: z.union([

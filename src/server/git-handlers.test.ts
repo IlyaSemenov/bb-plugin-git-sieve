@@ -142,11 +142,18 @@ describe("createGitHandlers", () => {
     const invalidate = vi.fn()
     const handlers = createHandlers(call as never, invalidate)
     expect(
-      await handlers.sync({ environmentId: "remote", command: "push", runId: "run" }, context),
+      await handlers.sync(
+        {
+          environmentId: "remote",
+          request: { command: "push", forceWithLease: true },
+          runId: "run",
+        },
+        context,
+      ),
     ).toEqual({ outcome: "done" })
     expect(call).toHaveBeenCalledWith(
       "sync",
-      { cwd: "/home/user/remote", command: "push" },
+      { cwd: "/home/user/remote", request: { command: "push", forceWithLease: true } },
       { hostId: "host_remote", signal: expect.any(AbortSignal), timeoutMs: 30 * 60 * 1000 },
     )
     expect(invalidate).toHaveBeenCalledWith([toChangesTag("remote")])
@@ -160,7 +167,10 @@ describe("createGitHandlers", () => {
     const invalidate = vi.fn()
     const handlers = createHandlers((async () => failed) as never, invalidate)
     expect(
-      await handlers.sync({ environmentId: "local", command: "pull", runId: "run" }, context),
+      await handlers.sync(
+        { environmentId: "local", request: { command: "pull" }, runId: "run" },
+        context,
+      ),
     ).toEqual(failed)
     expect(invalidate).toHaveBeenCalledWith([toChangesTag("local")])
   })
@@ -168,8 +178,12 @@ describe("createGitHandlers", () => {
   test("stops the sync command of the canceled run, and leaves other runs of its environment", async () => {
     const signals = new Map<string, AbortSignal>()
     const call = vi.fn(
-      (_method: string, { command }: { command: string }, { signal }: { signal: AbortSignal }) => {
-        signals.set(command, signal)
+      (
+        _method: string,
+        { request }: { request: { command: string } },
+        { signal }: { signal: AbortSignal },
+      ) => {
+        signals.set(request.command, signal)
         return new Promise((_resolve, reject) =>
           signal.addEventListener("abort", () => reject(new Error("The call was canceled."))),
         )
@@ -177,10 +191,13 @@ describe("createGitHandlers", () => {
     )
     const handlers = createHandlers(call as never)
     const canceled = handlers.sync(
-      { environmentId: "remote", command: "fetch", runId: "1" },
+      { environmentId: "remote", request: { command: "fetch" }, runId: "1" },
       context,
     )
-    void handlers.sync({ environmentId: "remote", command: "push", runId: "2" }, context)
+    void handlers.sync(
+      { environmentId: "remote", request: { command: "push", forceWithLease: false }, runId: "2" },
+      context,
+    )
     await vi.waitFor(() => expect(signals.size).toBe(2))
     expect(await handlers.cancelSync({ runId: "1" }, context)).toBeNull()
     expect(await canceled).toEqual({ outcome: "canceled" })
@@ -191,7 +208,7 @@ describe("createGitHandlers", () => {
     const call = vi.fn()
     const handlers = createHandlers(call as never)
     const canceled = handlers.sync(
-      { environmentId: "remote", command: "push", runId: "1" },
+      { environmentId: "remote", request: { command: "push", forceWithLease: false }, runId: "1" },
       context,
     )
     // Before the environment loads.
@@ -218,9 +235,9 @@ describe("createGitHandlers", () => {
     expect(
       await handlers.commit({ environmentId, message: "Add a", amendOf: null }, context),
     ).toEqual(notApplicable)
-    expect(await handlers.sync({ environmentId, command: "fetch", runId: "run" }, context)).toEqual(
-      notApplicable,
-    )
+    expect(
+      await handlers.sync({ environmentId, request: { command: "fetch" }, runId: "run" }, context),
+    ).toEqual(notApplicable)
     expect(call).not.toHaveBeenCalled()
   })
 

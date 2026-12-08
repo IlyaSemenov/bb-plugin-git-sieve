@@ -87,11 +87,14 @@ If the panel loses contact with bb while committing, check the repository before
 ## Fetch, pull, and push
 
 Click Fetch, Pull, or Push on the sync bar to run `git fetch`, `git pull`, or `git push` in the workspace, as you would in a terminal.
-They take no arguments, so the repository's Git configuration decides what they do, such as whether Pull rebases, and they refuse what git refuses, such as a pull of a branch that diverged from its upstream when Git is not told how to reconcile them.
+They take no arguments unless you choose an option, so the repository's Git configuration decides what they do, such as whether Pull rebases, and they refuse what git refuses, such as a pull of a branch that diverged from its upstream when Git is not told how to reconcile them.
 
 - Pull and Push first ask in a dialog, so that a misclick does not change the branch or start a CI pipeline.
   The dialog shows the command and, when available, how the branch stands against its upstream in the words of `git status`.
-  Press Enter or click its button to run the command, or Esc to close the dialog.
+  Its options start unchecked each time and add their arguments to the command that it shows.
+  The dialog opens with its Pull or Push button focused: press Enter or click it to run the command, or press Esc to close the dialog.
+- To replace the remote branch with a rewritten one, such as after an amend or a rebase, check Force with lease in the Push dialog.
+  It runs `git push --force-with-lease`, which refuses when the remote branch changed since Git last fetched or pushed it.
 - Cancel stops the running command.
 - When git fails, its output shows below the bar until you close it or run another command.
 - Push of a branch without an upstream does what `git push` does with your configuration, which by default refuses it: push it once with `git push -u origin HEAD` in a terminal, or turn on `git config --global push.autoSetupRemote true` so that Push sets the upstream.

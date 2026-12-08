@@ -18,6 +18,6 @@ export default experimental_defineHostEntry({
     lastCommit: ({ cwd }, { signal }) => readLastCommit(cwd, signal),
     commit: ({ cwd, message, amendOf }, { signal }) =>
       commitIndex(cwd, { message, amendOf }, signal),
-    sync: ({ cwd, command }, { signal }) => runSyncCommand(cwd, command, signal),
+    sync: ({ cwd, request }, { signal }) => runSyncCommand(cwd, request, signal),
   },
 })

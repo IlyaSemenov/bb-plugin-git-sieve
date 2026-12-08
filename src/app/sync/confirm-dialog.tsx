@@ -1,13 +1,14 @@
 // The dialog that asks before a sync command that changes the branch or the remote runs, since a misclick on Push can start a CI pipeline.
 
-import { useEffect, useId, useRef } from "react"
+import { type ReactNode, useEffect, useId, useRef } from "react"
 
 /** The classes of a dialog button, as bb's own `Button` of the small size draws it. */
 const buttonClassName =
   "inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 hover:duration-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
 
 /**
- * A modal dialog, drawn as bb's own dialogs, that names the git command `gitCommand` and runs it through `onConfirm` only when the user confirms with `label`.
+ * A modal dialog, drawn as bb's own dialogs, that shows the options of a git command as `children` and the command line `gitCommand` that they make.
+ * It runs the command through `onConfirm` only when the user confirms with `label`.
  *
  * The confirm button takes the focus, so that Enter confirms; Esc, Cancel, and a click outside close the dialog through `onClose`.
  */
@@ -15,6 +16,7 @@ export function SyncConfirmDialog({
   label,
   description,
   gitCommand,
+  children,
   onConfirm,
   onClose,
 }: {
@@ -24,6 +26,8 @@ export function SyncConfirmDialog({
   description: string | null
   /** The command line that runs, such as `git push`. */
   gitCommand: string
+  /** The options of the command, or nothing. */
+  children?: ReactNode
   onConfirm(): void
   onClose(): void
 }) {
@@ -33,7 +37,7 @@ export function SyncConfirmDialog({
   const descriptionId = useId()
   useEffect(() => {
     dialogRef.current?.showModal()
-    // Focused after `showModal`, which would focus the first button, Cancel, instead.
+    // Focused after `showModal`, which would focus the first control, such as an option or Cancel, instead.
     confirmRef.current?.focus()
   }, [])
 
@@ -64,6 +68,7 @@ export function SyncConfirmDialog({
             </p>
           )}
         </div>
+        {children}
         <code className="rounded-md border border-border px-3 py-2 font-mono text-xs">
           {gitCommand}
         </code>

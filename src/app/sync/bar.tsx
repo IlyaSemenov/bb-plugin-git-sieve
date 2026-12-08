@@ -4,11 +4,12 @@ import { experimental_Icon as Icon, experimental_useRpcMutation } from "@get-bb/
 import { useState } from "react"
 
 import { serverContract } from "../../contracts/server"
-import type { SyncCommand, Upstream } from "../../contracts/sync"
+import { type SyncCommand, type SyncRequest, toSyncArgs, type Upstream } from "../../contracts/sync"
 import { useNoticeExpiry } from "../notice"
 import { WithTooltip } from "../with-tooltip"
 
 import { SyncConfirmDialog } from "./confirm-dialog"
+import { SyncOptions } from "./options"
 import { cancelSync, runSync, updateSyncState, useSyncState } from "./store"
 import { toUpstreamText } from "./upstream-text"
 
@@ -28,6 +29,11 @@ const buttons: readonly SyncButton[] = [
   { command: "push", icon: "ArrowUp", label: "Push", confirms: true },
 ]
 
+/** Returns the request of `command` with no option chosen, which runs the command with no arguments. */
+function toPlainRequest(command: SyncCommand): SyncRequest {
+  return command === "push" ? { command, forceWithLease: false } : { command }
+}
+
 /** The number of commits that the button of `command` shows, as the last status counted them: those that the branch is behind its upstream for Pull, and ahead of it for Push; null when there are none to show. */
 function toCommitCount(command: SyncCommand, upstream: Upstream | undefined) {
   const counts = upstream?.counts
@@ -39,7 +45,7 @@ function toCommitCount(command: SyncCommand, upstream: Upstream | undefined) {
 /**
  * The bar above the lists with Fetch, Pull, and Push, which run the git command of the same name in `environmentId`, and Cancel while one runs.
  *
- * Pull and Push run once the user confirms them in a dialog.
+ * Pull and Push run once the user confirms them in a dialog, which offers their options afresh each time.
  * A failed command's output shows below the bar until the next command starts or the user dismisses it.
  */
 export function SyncBar({
@@ -53,13 +59,16 @@ export function SyncBar({
   const sync = experimental_useRpcMutation({ contract: serverContract, method: "sync" })
   const cancel = experimental_useRpcMutation({ contract: serverContract, method: "cancelSync" })
   const { running, error, notice } = useSyncState(environmentId)
-  const [confirming, setConfirming] = useState<SyncButton | null>(null)
+  // The command that the dialog asks for, with the options chosen so far.
+  const [confirming, setConfirming] = useState<{ label: string; request: SyncRequest } | null>(null)
   useNoticeExpiry(notice, shown =>
     // Clears only this notice, not one of a later command.
     updateSyncState(environmentId, state => (state.notice === shown ? { notice: null } : {})),
   )
-  const start = (command: SyncCommand) =>
-    void runSync(environmentId, command, runId => sync.mutate({ environmentId, command, runId }))
+  const start = (request: SyncRequest) =>
+    void runSync(environmentId, request.command, runId =>
+      sync.mutate({ environmentId, request, runId }),
+    )
 
   return (
     <>
@@ -75,7 +84,11 @@ export function SyncBar({
                 disabled={running !== null}
                 // Keeps the focus in the lists.
                 onMouseDown={event => event.preventDefault()}
-                onClick={() => (button.confirms ? setConfirming(button) : start(command))}
+                onClick={() => {
+                  const request = toPlainRequest(command)
+                  if (button.confirms) setConfirming({ label, request })
+                  else start(request)
+                }}
                 className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs hover:bg-state-hover disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent"
               >
                 <Icon
@@ -111,13 +124,18 @@ export function SyncBar({
         <SyncConfirmDialog
           label={confirming.label}
           description={upstream === undefined ? null : toUpstreamText(upstream)}
-          gitCommand={`git ${confirming.command}`}
+          gitCommand={["git", ...toSyncArgs(confirming.request)].join(" ")}
           onConfirm={() => {
             // Another tab of the environment may have started a command while the dialog was open.
-            if (running === null) start(confirming.command)
+            if (running === null) start(confirming.request)
           }}
           onClose={() => setConfirming(null)}
-        />
+        >
+          <SyncOptions
+            request={confirming.request}
+            onChange={request => setConfirming({ ...confirming, request })}
+          />
+        </SyncConfirmDialog>
       )}
       {error !== null && (
         <section

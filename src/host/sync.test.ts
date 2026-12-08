@@ -9,6 +9,10 @@ import { readStatusOutcome } from "./reads/outcomes"
 import { runSyncCommand } from "./sync"
 import { createTestRepository, type TestRepository } from "./testing"
 
+const fetch = { command: "fetch" } as const
+const pull = { command: "pull" } as const
+const push = { command: "push", forceWithLease: false } as const
+
 let remote: TestRepository
 let clones: string
 
@@ -52,15 +56,27 @@ describe("runSyncCommand", () => {
   test("pushes the branch's commits to its upstream", async () => {
     const clone = cloneRemote("clone")
     clone.git("commit", "--quiet", "--allow-empty", "--message=Local")
-    expect(await runSyncCommand(clone.root, "push")).toEqual({ outcome: "done" })
+    expect(await runSyncCommand(clone.root, push)).toEqual({ outcome: "done" })
     expect(readRemoteLog()).toBe("Local\nBase\n")
+  })
+
+  test("force-pushes a rewritten branch with lease", async () => {
+    const clone = cloneRemote("clone")
+    clone.git("commit", "--quiet", "--allow-empty", "--message=Local")
+    expect(await runSyncCommand(clone.root, push)).toEqual({ outcome: "done" })
+    expect(readRemoteLog()).toBe("Local\nBase\n")
+    clone.git("commit", "--quiet", "--amend", "--allow-empty", "--message=Amended")
+    expect(await runSyncCommand(clone.root, { ...push, forceWithLease: true })).toEqual({
+      outcome: "done",
+    })
+    expect(readRemoteLog()).toBe("Amended\nBase\n")
   })
 
   test("fetches the upstream's commits, which the status then counts as behind", async () => {
     const clone = cloneRemote("clone")
     remote.git(["commit", "--quiet", "--allow-empty", "--message=Remote"])
     clone.git("commit", "--quiet", "--allow-empty", "--message=Local")
-    expect(await runSyncCommand(clone.root, "fetch")).toEqual({ outcome: "done" })
+    expect(await runSyncCommand(clone.root, fetch)).toEqual({ outcome: "done" })
     expect(await readStatusOutcome(clone.root)).toMatchObject({
       upstream: { counts: { ahead: 1, behind: 1 } },
     })
@@ -69,7 +85,7 @@ describe("runSyncCommand", () => {
   test("pulls the upstream's commits into the branch", async () => {
     const clone = cloneRemote("clone")
     remote.git(["commit", "--quiet", "--allow-empty", "--message=Remote"])
-    expect(await runSyncCommand(clone.root, "pull")).toEqual({ outcome: "done" })
+    expect(await runSyncCommand(clone.root, pull)).toEqual({ outcome: "done" })
     expect(clone.git("log", "--format=%s")).toBe("Remote\nBase\n")
   })
 
@@ -77,7 +93,7 @@ describe("runSyncCommand", () => {
     const clone = cloneRemote("clone")
     remote.git(["commit", "--quiet", "--allow-empty", "--message=Remote"])
     clone.git("commit", "--quiet", "--allow-empty", "--message=Local")
-    const result = await runSyncCommand(clone.root, "push")
+    const result = await runSyncCommand(clone.root, push)
     expect(result).toMatchObject({ outcome: "failed" })
     expect(result.outcome === "failed" && result.message).toContain("[rejected]")
   })
@@ -92,12 +108,12 @@ describe("runSyncCommand", () => {
     remote.git(["commit", "--quiet", "--all", "--message=Remote"])
     writeFileSync(join(clone.root, "a.txt"), "local\n")
     clone.git("commit", "--quiet", "--all", "--message=Local")
-    const result = await runSyncCommand(clone.root, "pull")
+    const result = await runSyncCommand(clone.root, pull)
     expect(result).toMatchObject({ outcome: "failed" })
     expect(result.outcome === "failed" && result.message).toContain("CONFLICT")
   })
 
   test("reports a directory outside a repository", async () => {
-    expect(await runSyncCommand(clones, "fetch")).toEqual({ outcome: "not_git_repo" })
+    expect(await runSyncCommand(clones, fetch)).toEqual({ outcome: "not_git_repo" })
   })
 })
