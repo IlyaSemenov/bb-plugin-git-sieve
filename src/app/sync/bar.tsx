@@ -31,7 +31,16 @@ const buttons: readonly SyncButton[] = [
 
 /** Returns the request of `command` with no option chosen, which runs the command with no arguments. */
 function toPlainRequest(command: SyncCommand): SyncRequest {
-  return command === "push" ? { command, forceWithLease: false, upstreamRemote: null } : { command }
+  switch (command) {
+    case "fetch":
+      return { command }
+    case "pull":
+      return { command, reconcile: null }
+    case "push":
+      return { command, forceWithLease: false, upstreamRemote: null }
+    default:
+      return command satisfies never
+  }
 }
 
 /** The number of commits that the button of `command` shows, as the last status counted them: those that the branch is behind its upstream for Pull, and ahead of it for Push; null when there are none to show. */

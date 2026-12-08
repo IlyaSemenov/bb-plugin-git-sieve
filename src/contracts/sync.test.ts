@@ -4,10 +4,15 @@ import { syncRequestSchema, toSyncArgs } from "./sync"
 
 describe("toSyncArgs", () => {
   test("returns only the command when no option is chosen", () => {
-    expect(toSyncArgs({ command: "pull" })).toEqual(["pull"])
+    expect(toSyncArgs({ command: "pull", reconcile: null })).toEqual(["pull"])
     expect(toSyncArgs({ command: "push", forceWithLease: false, upstreamRemote: null })).toEqual([
       "push",
     ])
+  })
+
+  test("adds --rebase or --no-rebase for the chosen way to reconcile a pull", () => {
+    expect(toSyncArgs({ command: "pull", reconcile: "rebase" })).toEqual(["pull", "--rebase"])
+    expect(toSyncArgs({ command: "pull", reconcile: "merge" })).toEqual(["pull", "--no-rebase"])
   })
 
   test("adds --force-with-lease when it is chosen", () => {

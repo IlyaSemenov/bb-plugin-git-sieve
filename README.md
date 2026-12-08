@@ -91,8 +91,10 @@ They take no arguments unless you choose an option, so the repository's Git conf
 
 - Pull and Push first ask in a dialog, so that a misclick does not change the branch or start a CI pipeline.
   The dialog shows the command and, when available, how the branch stands against its upstream in the words of `git status`.
-  Its options start unchecked each time and add their arguments to the command that it shows.
+  Each time it opens, it shows the command with no arguments, and its options add their arguments to it.
   The dialog opens with its Pull or Push button focused: press Enter or click it to run the command, or press Esc to close the dialog.
+- To pull a branch that diverged from its upstream, choose Merge or Rebase in the Pull dialog: it runs `git pull --no-rebase` or `git pull --rebase`.
+  As configured, the default, runs `git pull`.
 - To replace the remote branch with a rewritten one, such as after an amend or a rebase, check Force with lease in the Push dialog.
   It runs `git push --force-with-lease`, which refuses when the remote branch changed since Git last fetched or pushed it.
 - To push a branch that has no upstream, check Set upstream in the Push dialog, and pick the remote when there are several: it runs `git push --set-upstream <remote> HEAD`.

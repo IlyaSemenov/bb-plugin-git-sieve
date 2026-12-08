@@ -10,7 +10,7 @@ import { runSyncCommand } from "./sync"
 import { createTestRepository, type TestRepository } from "./testing"
 
 const fetch = { command: "fetch" } as const
-const pull = { command: "pull" } as const
+const pull = { command: "pull", reconcile: null } as const
 const push = { command: "push", forceWithLease: false, upstreamRemote: null } as const
 
 let remote: TestRepository
@@ -112,6 +112,24 @@ describe("runSyncCommand", () => {
     remote.git(["commit", "--quiet", "--allow-empty", "--message=Remote"])
     expect(await runSyncCommand(clone.root, pull)).toEqual({ outcome: "done" })
     expect(clone.git("log", "--format=%s")).toBe("Remote\nBase\n")
+  })
+
+  test("refuses to pull a diverged branch without configuration, and merges or rebases it as chosen", async () => {
+    const rebasing = cloneRemote("rebasing")
+    const merging = cloneRemote("merging")
+    remote.git(["commit", "--quiet", "--allow-empty", "--message=Remote"])
+    for (const clone of [rebasing, merging]) {
+      clone.git("commit", "--quiet", "--allow-empty", "--message=Local")
+    }
+    expect(await runSyncCommand(rebasing.root, pull)).toMatchObject({ outcome: "failed" })
+    expect(await runSyncCommand(rebasing.root, { ...pull, reconcile: "rebase" })).toEqual({
+      outcome: "done",
+    })
+    expect(rebasing.git("log", "--format=%s")).toBe("Local\nRemote\nBase\n")
+    expect(await runSyncCommand(merging.root, { ...pull, reconcile: "merge" })).toEqual({
+      outcome: "done",
+    })
+    expect(merging.git("log", "--format=%s", "HEAD^2")).toBe("Remote\nBase\n")
   })
 
   test("fails with git's error output, such as on a push that the remote rejects", async () => {

@@ -168,13 +168,17 @@ describe("createGitHandlers", () => {
       message: "CONFLICT (content): Merge conflict in a",
     }
     const invalidate = vi.fn()
-    const handlers = createHandlers((async () => failed) as never, invalidate)
-    expect(
-      await handlers.sync(
-        { environmentId: "local", request: { command: "pull" }, runId: "run" },
-        context,
-      ),
-    ).toEqual(failed)
+    const call = vi.fn(async () => failed)
+    const handlers = createHandlers(call as never, invalidate)
+    const request = { command: "pull", reconcile: "rebase" } as const
+    expect(await handlers.sync({ environmentId: "local", request, runId: "run" }, context)).toEqual(
+      failed,
+    )
+    expect(call).toHaveBeenCalledWith(
+      "sync",
+      expect.objectContaining({ request }),
+      expect.anything(),
+    )
     expect(invalidate).toHaveBeenCalledWith([toChangesTag("local")])
   })
 

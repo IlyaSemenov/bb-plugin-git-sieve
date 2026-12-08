@@ -28,7 +28,11 @@ const remoteNameSchema = z
 /** A git command that exchanges commits with a remote, with the options that the user chose for it. */
 export const syncRequestSchema = z.discriminatedUnion("command", [
   z.object({ command: z.literal("fetch") }),
-  z.object({ command: z.literal("pull") }),
+  z.object({
+    command: z.literal("pull"),
+    /** How the pull reconciles a branch that diverged from its upstream, `--no-rebase` for merge or `--rebase`, or null to add neither, so that the configuration decides. */
+    reconcile: z.enum(["merge", "rebase"]).nullable(),
+  }),
   z.object({
     command: z.literal("push"),
     forceWithLease: z.boolean(),
@@ -40,15 +44,34 @@ export const syncRequestSchema = z.discriminatedUnion("command", [
 /** A git command that exchanges commits with a remote, with its options. */
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
+/** How a pull reconciles a branch that diverged from its upstream, or null to leave it to the configuration. */
+type PullReconcile = Extract<SyncRequest, { command: "pull" }>["reconcile"]
+
 /** A git command that exchanges commits with a remote: `fetch`, `pull`, or `push`. */
 export type SyncCommand = SyncRequest["command"]
+
+/** The argument of `git pull` for each way to reconcile a diverged branch. */
+const reconcileArgs: Record<NonNullable<PullReconcile>, string> = {
+  merge: "--no-rebase",
+  rebase: "--rebase",
+}
 
 /** Returns the arguments of git that run `request`: the name of the command, then the arguments of each option that the user chose; the name alone without options, so that the repository's configuration decides what the command does, as in a terminal. */
 export function toSyncArgs(request: SyncRequest) {
   const args: string[] = [request.command]
-  if (request.command === "push") {
-    if (request.forceWithLease) args.push("--force-with-lease")
-    if (request.upstreamRemote !== null) args.push("--set-upstream", request.upstreamRemote, "HEAD")
+  switch (request.command) {
+    case "fetch":
+      break
+    case "pull":
+      if (request.reconcile !== null) args.push(reconcileArgs[request.reconcile])
+      break
+    case "push":
+      if (request.forceWithLease) args.push("--force-with-lease")
+      if (request.upstreamRemote !== null)
+        args.push("--set-upstream", request.upstreamRemote, "HEAD")
+      break
+    default:
+      request satisfies never
   }
   return args
 }

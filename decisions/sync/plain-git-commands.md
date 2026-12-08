@@ -8,7 +8,8 @@ Fetch runs on a click, since it changes neither the branch nor the remote.
 Pull and Push run once the user confirms them in a modal dialog with the confirm button focused.
 The dialog shows the command and, when available, how the branch stands against its upstream, in the words of `git status`.
 It offers the options of the command, each of which adds its arguments, such as Force with lease, which adds `--force-with-lease` to Push.
-The options start unchecked each time the dialog opens, so that Push adds `--force-with-lease` only when the user checks it again.
+Pull offers three choices, so that a pull of diverged branches needs no change of the configuration: As configured, which adds no argument, Merge, which adds `--no-rebase`, and Rebase, which adds `--rebase`.
+Each time the dialog opens, its options add no arguments, with As configured chosen for Pull and the boxes of Push unchecked, so that Push adds `--force-with-lease` only when the user checks it again.
 For a branch without an upstream, Push also offers Set upstream, which adds `--set-upstream <remote> HEAD` with the remote that the user picks, preselecting `origin` when the repository has it.
 
 The status read lists the remotes of the repository beside the upstream, so that the dialog offers them as it opens.
@@ -30,6 +31,8 @@ Pull and Push show the commits behind and ahead of the upstream, which `git stat
   It saves a keypress per command, but a misclick on Push publishes the branch and can start a CI pipeline or a deploy, and one on Pull merges or rebases the branch.
 - **Options that the dialog remembers from the last command**, as some Git clients keep them.
   A user who always pulls with the same option checks it once, but a forced push stays checked for the pushes after it, when a misclick overwrites the remote branch.
+- **A Rebase checkbox for Pull instead of three choices**, as some Git clients offer.
+  It takes less space, but its two states cover only two of the three commands, `git pull`, `git pull --no-rebase`, and `git pull --rebase`, so it either cannot merge explicitly or cannot leave the choice to the configuration.
 - **A dropdown beside Pull and Push for their variants**, such as Pull with Rebase and Push with Force Lease.
   It runs a variant in two clicks, but each variant needs a menu item of its own, while the dialog that confirms a command can hold its options, such as the remote, as fields.
 - **A read of the remotes when the Push dialog opens**, rather than with each status.

@@ -1,9 +1,28 @@
-// The options that the confirmation dialog of a sync command offers, each of which adds its arguments to the command.
+// The options that the confirmation dialog of a sync command offers, which choose the arguments of the command.
 
-import { useState } from "react"
+import { useId, useState } from "react"
 
 import type { SyncRequest, Upstream } from "../../contracts/sync"
-import { Checkbox } from "../checkbox"
+import { Choice } from "../choice"
+
+/** The ways that the Pull dialog offers to reconcile a branch that diverged from its upstream, as the request names them: null for As configured, which adds no argument. */
+const reconcileChoices = [
+  {
+    value: null,
+    label: "As configured",
+    hint: "Leaves merging or rebasing to the Git configuration, such as pull.rebase.",
+  },
+  {
+    value: "merge",
+    label: "Merge",
+    hint: "Merges the upstream into the branch when the two have diverged.",
+  },
+  {
+    value: "rebase",
+    label: "Rebase",
+    hint: "Replays the branch's own commits on top of the upstream.",
+  },
+] as const
 
 /** Returns the remote that Set upstream selects at first: `origin` if present, otherwise the first listed remote. */
 function toDefaultRemote(remotes: readonly string[]) {
@@ -26,6 +45,24 @@ export function SyncOptions({
 }) {
   // The remote that the user picked for Set upstream, kept while the option is off, so that turning it on again picks the same one.
   const [pickedRemote, setPickedRemote] = useState<string | null>(null)
+  const reconcileName = useId()
+  if (request.command === "pull") {
+    return (
+      <div role="radiogroup" aria-label="Reconcile diverged branches" className="grid gap-3">
+        {reconcileChoices.map(({ value, label, hint }) => (
+          <Choice
+            key={label}
+            type="radio"
+            name={reconcileName}
+            label={label}
+            hint={hint}
+            checked={request.reconcile === value}
+            onChange={() => onChange({ ...request, reconcile: value })}
+          />
+        ))}
+      </div>
+    )
+  }
   if (request.command !== "push") return null
   // A picked remote that a later status no longer lists gives way to the default.
   const isPickedListed = pickedRemote !== null && remotes?.includes(pickedRemote) === true
@@ -37,7 +74,8 @@ export function SyncOptions({
   return (
     <>
       {offersUpstream && (
-        <Checkbox
+        <Choice
+          type="checkbox"
           label="Set upstream"
           hint={`Pushes the branch to a branch of the same name on ${remote} and makes it the upstream.`}
           checked={request.upstreamRemote !== null}
@@ -61,9 +99,10 @@ export function SyncOptions({
               ))}
             </select>
           )}
-        </Checkbox>
+        </Choice>
       )}
-      <Checkbox
+      <Choice
+        type="checkbox"
         label="Force with lease"
         hint="Replaces the remote branch with yours, unless it changed since Git last fetched or pushed it."
         checked={request.forceWithLease}
