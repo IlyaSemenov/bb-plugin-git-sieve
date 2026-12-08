@@ -11,7 +11,7 @@ import { createTestRepository, type TestRepository } from "./testing"
 
 const fetch = { command: "fetch" } as const
 const pull = { command: "pull", reconcile: null } as const
-const push = { command: "push", forceWithLease: false, upstreamRemote: null } as const
+const push = { command: "push", forceWithLease: false, destination: null } as const
 
 let remote: TestRepository
 let clones: string
@@ -76,24 +76,57 @@ describe("runSyncCommand", () => {
     const clone = cloneRemote("clone")
     clone.git("switch", "--quiet", "--create", "feature")
     clone.git("commit", "--quiet", "--allow-empty", "--message=Feature")
-    expect(await runSyncCommand(clone.root, { ...push, upstreamRemote: "origin" })).toEqual({
-      outcome: "done",
-    })
+    const destination = { remote: "origin", setUpstream: true }
+    expect(await runSyncCommand(clone.root, { ...push, destination })).toEqual({ outcome: "done" })
     expect(readRemoteLog("feature")).toBe("Feature\nBase\n")
     expect(await readStatusOutcome(clone.root)).toMatchObject({
       upstream: { name: "origin/feature", counts: { ahead: 0, behind: 0 } },
       remotes: ["origin"],
+      pushTarget: "origin/feature",
     })
   })
 
-  test("refuses to set the upstream on a repository that is not a remote, without pushing to it", async () => {
+  test("pushes a branch to the chosen remote without Set upstream, which leaves it without an upstream", async () => {
+    const clone = cloneRemote("clone")
+    clone.git("switch", "--quiet", "--create", "feature")
+    clone.git("commit", "--quiet", "--allow-empty", "--message=Feature")
+    const destination = { remote: "origin", setUpstream: false }
+    expect(await runSyncCommand(clone.root, { ...push, destination })).toEqual({ outcome: "done" })
+    expect(readRemoteLog("feature")).toBe("Feature\nBase\n")
+    expect(await readStatusOutcome(clone.root)).toMatchObject({ upstream: null })
+  })
+
+  test("pushes to a chosen remote other than the upstream's, and keeps the upstream", async () => {
+    const clone = cloneRemote("clone")
+    const fork = join(clones, "fork.git")
+    execFileSync("git", ["clone", "--quiet", "--bare", remote.root, fork])
+    clone.git("remote", "add", "fork", fork)
+    clone.git("commit", "--quiet", "--allow-empty", "--message=Local")
+    const destination = { remote: "fork", setUpstream: false }
+    expect(await runSyncCommand(clone.root, { ...push, destination })).toEqual({ outcome: "done" })
+    expect(execFileSync("git", ["log", "--format=%s"], { cwd: fork, encoding: "utf8" })).toBe(
+      "Local\nBase\n",
+    )
+    expect(readRemoteLog()).toBe("Base\n")
+    const branch = clone.git("branch", "--show-current").trim()
+    expect(await readStatusOutcome(clone.root)).toMatchObject({
+      upstream: { name: `origin/${branch}`, counts: { ahead: 1, behind: 0 } },
+      remotes: ["fork", "origin"],
+      pushTarget: `origin/${branch}`,
+    })
+  })
+
+  test("refuses to push to a repository that is not a remote, without pushing to it", async () => {
     const clone = cloneRemote("clone")
     clone.git("switch", "--quiet", "--create", "feature")
     const other = cloneRemote("other")
-    expect(await runSyncCommand(clone.root, { ...push, upstreamRemote: other.root })).toEqual({
-      outcome: "failed",
-      message: `'${other.root}' is not a remote of this repository.`,
-    })
+    for (const setUpstream of [false, true]) {
+      const destination = { remote: other.root, setUpstream }
+      expect(await runSyncCommand(clone.root, { ...push, destination })).toEqual({
+        outcome: "failed",
+        message: `'${other.root}' is not a remote of this repository.`,
+      })
+    }
     expect(other.git("branch", "--list", "feature")).toBe("")
   })
 

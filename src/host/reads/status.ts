@@ -70,8 +70,14 @@ export interface ParsedStatus {
   uncommittedSubmodules: string[]
   /** How the branch differs from its upstream, which only a status read with `--branch` reports; null without one. */
   upstream: Upstream
-  /** Whether HEAD is detached, which only a status read with `--branch` reports. */
-  isDetached: boolean
+  /** The current branch, such as `main`, which only a status read with `--branch` reports; null when HEAD is detached or the read had no `--branch`. */
+  branch: string | null
+}
+
+/** Returns the branch that the header `# branch.head <name>` names, or null for `(detached)`, which git prints for a detached HEAD. */
+function readBranchHeader(record: string) {
+  const name = record.slice("# branch.head ".length)
+  return name === "(detached)" ? null : name
 }
 
 /** Returns `upstream` with what the header `record` says about it: `# branch.upstream <name>` names it, and `# branch.ab +<ahead> -<behind>`, which git prints after it only when the upstream branch exists, counts the commits. */
@@ -97,7 +103,7 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
     skipped: { unstaged: [], staged: [] },
     uncommittedSubmodules: [],
     upstream: null,
-    isDetached: false,
+    branch: null,
   }
   const add = (side: Side, change: Change | null, valid: boolean) => {
     if (change === null) return
@@ -109,7 +115,7 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
     if (record === "") continue
     switch (record[0]) {
       case "#":
-        if (record === "# branch.head (detached)") status.isDetached = true
+        if (record.startsWith("# branch.head ")) status.branch = readBranchHeader(record)
         else status.upstream = readUpstreamHeader(status.upstream, record)
         break
       // Ignored files.

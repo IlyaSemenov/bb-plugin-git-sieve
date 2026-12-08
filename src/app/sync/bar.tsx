@@ -10,12 +10,7 @@ import { WithTooltip } from "../with-tooltip"
 
 import { SyncConfirmDialog } from "./confirm-dialog"
 import { SyncOptions } from "./options"
-import {
-  noRememberedChoices,
-  readRememberedChoices,
-  rememberChoices,
-  type RememberedChoices,
-} from "./remembered-choices"
+import { readRememberedReconcile, rememberReconcile } from "./remembered-reconcile"
 import { cancelSync, runSync, updateSyncState, useSyncState } from "./store"
 import { toUpstreamText } from "./upstream-text"
 
@@ -35,15 +30,16 @@ const buttons: readonly SyncButton[] = [
   { command: "push", icon: "ArrowUp", label: "Push", confirms: true },
 ]
 
-/** Returns the request of `command` that its dialog opens with: the remembered way to reconcile for Pull, and no option for the others. */
-function toInitialRequest(command: SyncCommand, remembered: RememberedChoices): SyncRequest {
+/** Returns the request of `command` that runs, or that its dialog opens with, in `environmentId`: the remembered way to reconcile for Pull, and no option for the others. */
+function toInitialRequest(command: SyncCommand, environmentId: string): SyncRequest {
   switch (command) {
     case "fetch":
       return { command }
     case "pull":
-      return { command, reconcile: remembered.reconcile }
+      // Read on each opening, so that the dialog opens with what another window confirmed last too.
+      return { command, reconcile: readRememberedReconcile(environmentId) }
     case "push":
-      return { command, forceWithLease: false, upstreamRemote: null }
+      return { command, forceWithLease: false, destination: null }
     default:
       return command satisfies never
   }
@@ -60,32 +56,31 @@ function toCommitCount(command: SyncCommand, upstream: Upstream | undefined) {
 /**
  * The bar above the lists with Fetch, Pull, and Push, which run the git command of the same name in `environmentId`, and Cancel while one runs.
  *
- * Pull and Push run once the user confirms them in a dialog, which opens with the choices that it last confirmed in the environment, apart from Force with lease and Set upstream.
+ * Pull and Push run once the user confirms them in a dialog: Pull's opens with the way to reconcile that it last confirmed in the environment, and Push's opens as plain `git push`.
  * A failed command's output shows below the bar until the next command starts or the user dismisses it.
  */
 export function SyncBar({
   environmentId,
   upstream,
-  isDetached,
+  branch,
   remotes,
+  pushTarget,
 }: {
   environmentId: string
   /** How the branch differs from its upstream, as the status last read it, or undefined until a status is read. */
   upstream: Upstream | undefined
   /** Whether HEAD is detached, as the status last read it, or undefined until a status is read. */
-  isDetached: boolean | undefined
+  branch: string | null | undefined
   /** The remotes of the repository, as the status last read them, or undefined until a status is read. */
   remotes: readonly string[] | undefined
+  /** Where `git push` pushes the branch, such as `origin/main`, as the status last read it, null when git names none, or undefined until a status is read. */
+  pushTarget: string | null | undefined
 }) {
   const sync = experimental_useRpcMutation({ contract: serverContract, method: "sync" })
   const cancel = experimental_useRpcMutation({ contract: serverContract, method: "cancelSync" })
   const { running, error, notice } = useSyncState(environmentId)
-  // The command that the dialog asks for, with the options chosen so far, and the remote that Set upstream preselects.
-  const [confirming, setConfirming] = useState<{
-    label: string
-    request: SyncRequest
-    rememberedRemote: string | null
-  } | null>(null)
+  // The command that the dialog asks for, with the options chosen so far.
+  const [confirming, setConfirming] = useState<{ label: string; request: SyncRequest } | null>(null)
   useNoticeExpiry(notice, shown =>
     // Clears only this notice, not one of a later command.
     updateSyncState(environmentId, state => (state.notice === shown ? { notice: null } : {})),
@@ -110,17 +105,9 @@ export function SyncBar({
                 // Keeps the focus in the lists.
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => {
-                  if (!button.confirms) {
-                    start(toInitialRequest(command, noRememberedChoices))
-                    return
-                  }
-                  // Read on each opening, so that the dialog opens with what another window confirmed last too.
-                  const remembered = readRememberedChoices(environmentId)
-                  setConfirming({
-                    label,
-                    request: toInitialRequest(command, remembered),
-                    rememberedRemote: remembered.upstreamRemote,
-                  })
+                  const request = toInitialRequest(command, environmentId)
+                  if (button.confirms) setConfirming({ label, request })
+                  else start(request)
                 }}
                 className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs hover:bg-state-hover disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent"
               >
@@ -157,26 +144,26 @@ export function SyncBar({
         <SyncConfirmDialog
           label={confirming.label}
           description={
-            upstream === undefined || isDetached === undefined
+            upstream === undefined || branch === undefined
               ? null
-              : toUpstreamText(upstream, isDetached)
+              : toUpstreamText(upstream, branch === null)
           }
           gitCommand={["git", ...toSyncArgs(confirming.request)].join(" ")}
           onConfirm={() => {
             // Another tab of the environment may have started a command while the dialog was open.
             if (running === null) {
-              rememberChoices(environmentId, confirming.request)
-              start(confirming.request)
+              const { request } = confirming
+              if (request.command === "pull") rememberReconcile(environmentId, request.reconcile)
+              start(request)
             }
           }}
           onClose={() => setConfirming(null)}
         >
           <SyncOptions
             request={confirming.request}
-            upstream={upstream}
-            isDetached={isDetached}
+            branch={branch}
             remotes={remotes}
-            rememberedRemote={confirming.rememberedRemote}
+            pushTarget={pushTarget}
             onChange={request => setConfirming({ ...confirming, request })}
           />
         </SyncConfirmDialog>

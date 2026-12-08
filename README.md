@@ -99,10 +99,10 @@ They take no arguments unless you choose an option, so the repository's Git conf
 - To replace the remote branch with a rewritten one, such as after an amend or a rebase, check Force with lease in the Push dialog.
   It runs `git push --force-with-lease`, which refuses when the remote branch changed since Git last fetched or pushed it.
   The option starts unchecked each time.
-- To push a branch that has no upstream, check Set upstream in the Push dialog, and pick the remote when there are several: it runs `git push --set-upstream <remote> HEAD`.
-  The option starts unchecked each time.
-  The dialog preselects the remote that you last confirmed it with in the workspace while the repository has it, or else `origin` if present, or else the first remote.
-  Without the option, Push does what `git push` does with your configuration, which by default refuses such a branch; with Git's default push mode, `git config --global push.autoSetupRemote true` makes it set the upstream.
+- To push the branch to a particular remote, pick it from To in the Push dialog, which lists each remote with the branch that it receives, such as `origin/main`: it runs `git push <remote> HEAD`, which pushes the branch to a branch of the same name there, creating it when the remote has none.
+  Check Set upstream as well to make that remote branch the upstream of yours: it runs `git push --set-upstream <remote> HEAD`.
+  The dialog opens with To set to `default`, which runs `git push`, so that your configuration picks the destination; it shows the branch that Git says it pushes to, such as `default (origin/main)`, when Git names one.
+  By default `git push` refuses a branch without an upstream; with Git's default push mode, `git config --global push.autoSetupRemote true` makes it set the upstream.
 - Cancel stops the running command.
 - When git fails, its output shows below the bar until you close it or run another command.
 - Git cannot ask for a password or a passphrase here: set up a credential helper or an SSH agent on the machine of the workspace.

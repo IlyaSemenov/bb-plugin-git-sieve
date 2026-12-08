@@ -14,7 +14,13 @@ import {
   workspacePrefixSchema,
 } from "./changes"
 import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
-import { remotesSchema, syncRequestSchema, syncResultSchema, upstreamSchema } from "./sync"
+import {
+  pushTargetSchema,
+  remotesSchema,
+  syncRequestSchema,
+  syncResultSchema,
+  upstreamSchema,
+} from "./sync"
 
 /** An absolute directory on the host, inside the repository to read. */
 const cwdSchema = z.string().min(1)
@@ -31,9 +37,10 @@ export const hostContract = defineRpcContract({
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
         upstream: upstreamSchema,
-        /** Whether HEAD is detached rather than on a branch. */
-        isDetached: z.boolean(),
+        /** The current branch, such as `main`, or null when HEAD is detached. */
+        branch: z.string().nullable(),
         remotes: remotesSchema,
+        pushTarget: pushTargetSchema,
       }),
       notGitRepoSchema,
     ]),

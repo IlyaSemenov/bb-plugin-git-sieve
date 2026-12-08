@@ -28,7 +28,8 @@ export function createTestRepository(name = "repository"): TestRepository {
       ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
       { cwd: root, input },
     )
-  git(["init", "--quiet"])
+  // Names the branch, so that tests do not depend on `init.defaultBranch` of the machine.
+  git(["init", "--quiet", "--initial-branch=main"])
   return {
     root,
     git,

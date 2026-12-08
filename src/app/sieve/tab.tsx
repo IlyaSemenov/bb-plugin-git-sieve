@@ -320,8 +320,9 @@ function Sieve({
       <SyncBar
         environmentId={environmentId}
         upstream={changes?.upstream}
-        isDetached={changes?.isDetached}
+        branch={changes?.branch}
         remotes={changes?.remotes}
+        pushTarget={changes?.pushTarget}
       />
       <div
         ref={layoutRef}

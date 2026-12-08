@@ -19,6 +19,9 @@ export type Upstream = z.infer<typeof upstreamSchema>
 /** The names of the remotes of a repository, such as `origin`. */
 export const remotesSchema = z.array(z.string())
 
+/** The remote-tracking branch of where `git push` without arguments pushes the current branch, such as `origin/main`, or null when git names none. */
+export const pushTargetSchema = z.string().nullable()
+
 /** The name of a remote that a request names, which may not start with a dash, since git would read it as an option. */
 const remoteNameSchema = z
   .string()
@@ -29,7 +32,7 @@ const remoteNameSchema = z
 export const pullReconcileSchema = z.enum(["merge", "rebase"])
 
 /** How a pull reconciles a branch that diverged from its upstream. */
-type PullReconcile = z.infer<typeof pullReconcileSchema>
+export type PullReconcile = z.infer<typeof pullReconcileSchema>
 
 /** A git command that exchanges commits with a remote, with the options that the user chose for it. */
 export const syncRequestSchema = z.discriminatedUnion("command", [
@@ -42,8 +45,8 @@ export const syncRequestSchema = z.discriminatedUnion("command", [
   z.object({
     command: z.literal("push"),
     forceWithLease: z.boolean(),
-    /** The remote that receives the branch under its own name and holds its new upstream, or null to add no `--set-upstream`. */
-    upstreamRemote: remoteNameSchema.nullable(),
+    /** The remote that receives the branch under its own name, and whether the push makes that remote branch the upstream by `--set-upstream`; null to name no remote, so that the configuration chooses the destination. */
+    destination: z.object({ remote: remoteNameSchema, setUpstream: z.boolean() }).nullable(),
   }),
 ])
 
@@ -70,8 +73,10 @@ export function toSyncArgs(request: SyncRequest) {
       break
     case "push":
       if (request.forceWithLease) args.push("--force-with-lease")
-      if (request.upstreamRemote !== null)
-        args.push("--set-upstream", request.upstreamRemote, "HEAD")
+      if (request.destination !== null) {
+        if (request.destination.setUpstream) args.push("--set-upstream")
+        args.push(request.destination.remote, "HEAD")
+      }
       break
     default:
       request satisfies never

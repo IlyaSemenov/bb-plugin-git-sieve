@@ -145,7 +145,11 @@ describe("createGitHandlers", () => {
       await handlers.sync(
         {
           environmentId: "remote",
-          request: { command: "push", forceWithLease: true, upstreamRemote: "fork" },
+          request: {
+            command: "push",
+            forceWithLease: true,
+            destination: { remote: "fork", setUpstream: true },
+          },
           runId: "run",
         },
         context,
@@ -155,7 +159,11 @@ describe("createGitHandlers", () => {
       "sync",
       {
         cwd: "/home/user/remote",
-        request: { command: "push", forceWithLease: true, upstreamRemote: "fork" },
+        request: {
+          command: "push",
+          forceWithLease: true,
+          destination: { remote: "fork", setUpstream: true },
+        },
       },
       { hostId: "host_remote", signal: expect.any(AbortSignal), timeoutMs: 30 * 60 * 1000 },
     )
@@ -204,7 +212,7 @@ describe("createGitHandlers", () => {
     void handlers.sync(
       {
         environmentId: "remote",
-        request: { command: "push", forceWithLease: false, upstreamRemote: null },
+        request: { command: "push", forceWithLease: false, destination: null },
         runId: "2",
       },
       context,
@@ -221,7 +229,7 @@ describe("createGitHandlers", () => {
     const canceled = handlers.sync(
       {
         environmentId: "remote",
-        request: { command: "push", forceWithLease: false, upstreamRemote: null },
+        request: { command: "push", forceWithLease: false, destination: null },
         runId: "1",
       },
       context,

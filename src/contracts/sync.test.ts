@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest"
 
 import { syncRequestSchema, toSyncArgs } from "./sync"
 
+const push = { command: "push", forceWithLease: false, destination: null } as const
+
 describe("toSyncArgs", () => {
   test("returns only the command when no option is chosen", () => {
     expect(toSyncArgs({ command: "pull", reconcile: null })).toEqual(["pull"])
-    expect(toSyncArgs({ command: "push", forceWithLease: false, upstreamRemote: null })).toEqual([
-      "push",
-    ])
+    expect(toSyncArgs(push)).toEqual(["push"])
   })
 
   test("adds --rebase or --no-rebase for the chosen way to reconcile a pull", () => {
@@ -16,14 +16,16 @@ describe("toSyncArgs", () => {
   })
 
   test("adds --force-with-lease when it is chosen", () => {
-    expect(toSyncArgs({ command: "push", forceWithLease: true, upstreamRemote: null })).toEqual([
-      "push",
-      "--force-with-lease",
-    ])
+    expect(toSyncArgs({ ...push, forceWithLease: true })).toEqual(["push", "--force-with-lease"])
   })
 
-  test("adds --set-upstream, the chosen remote, and HEAD", () => {
-    expect(toSyncArgs({ command: "push", forceWithLease: false, upstreamRemote: "fork" })).toEqual([
+  test("adds the chosen remote and HEAD, with --set-upstream when it is chosen", () => {
+    expect(toSyncArgs({ ...push, destination: { remote: "fork", setUpstream: false } })).toEqual([
+      "push",
+      "fork",
+      "HEAD",
+    ])
+    expect(toSyncArgs({ ...push, destination: { remote: "fork", setUpstream: true } })).toEqual([
       "push",
       "--set-upstream",
       "fork",
@@ -32,22 +34,20 @@ describe("toSyncArgs", () => {
   })
 
   test("adds the arguments of every chosen option", () => {
-    expect(toSyncArgs({ command: "push", forceWithLease: true, upstreamRemote: "fork" })).toEqual([
-      "push",
-      "--force-with-lease",
-      "--set-upstream",
-      "fork",
-      "HEAD",
-    ])
+    expect(
+      toSyncArgs({
+        ...push,
+        forceWithLease: true,
+        destination: { remote: "fork", setUpstream: true },
+      }),
+    ).toEqual(["push", "--force-with-lease", "--set-upstream", "fork", "HEAD"])
   })
 })
 
 describe("syncRequestSchema", () => {
   test("rejects a remote that git would read as an option", () => {
-    const push = { command: "push", forceWithLease: false }
-    expect(syncRequestSchema.safeParse({ ...push, upstreamRemote: "origin" }).success).toBe(true)
-    expect(
-      syncRequestSchema.safeParse({ ...push, upstreamRemote: "--receive-pack=x" }).success,
-    ).toBe(false)
+    const toPush = (remote: string) => ({ ...push, destination: { remote, setUpstream: false } })
+    expect(syncRequestSchema.safeParse(toPush("origin")).success).toBe(true)
+    expect(syncRequestSchema.safeParse(toPush("--receive-pack=x")).success).toBe(false)
   })
 })

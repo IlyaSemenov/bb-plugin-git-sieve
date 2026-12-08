@@ -1,12 +1,12 @@
-// A native checkbox or radio button with a label, a hint below the label, and controls of its own below the hint.
+// A native checkbox or radio button with a label and a hint below the label.
 
-import { type ReactNode, useId } from "react"
+import { useId } from "react"
 
 /** The type of a Choice: a checkbox, or a radio button of the group `name`, without which the arrow keys would not move the choice within the group. */
 type ChoiceType = { type: "checkbox"; name?: never } | { type: "radio"; name: string }
 
 /**
- * A native checkbox, or a radio button of the group `name`, labeled `label`, with `hint` below the label as its description, and `children`, such as a select that the option needs, below the hint.
+ * A native checkbox, or a radio button of the group `name`, labeled `label`, with `hint` below the label as its description.
  * A click on the label or the hint activates the input as a click on the input does, and `onChange` receives the checked state on each change event of the input, which a radio button fires only when it becomes checked.
  */
 export function Choice({
@@ -16,13 +16,11 @@ export function Choice({
   hint,
   checked,
   onChange,
-  children,
 }: ChoiceType & {
   label: string
   hint: string
   checked: boolean
   onChange(checked: boolean): void
-  children?: ReactNode
 }) {
   const inputId = useId()
   const labelId = useId()
@@ -54,7 +52,6 @@ export function Choice({
         >
           {hint}
         </label>
-        {children}
       </div>
     </div>
   )
