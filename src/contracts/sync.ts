@@ -16,11 +16,25 @@ export const upstreamSchema = z
 /** The upstream of the branch and how the branch differs from it, or null without an upstream. */
 export type Upstream = z.infer<typeof upstreamSchema>
 
+/** The names of the remotes of a repository, such as `origin`. */
+export const remotesSchema = z.array(z.string())
+
+/** The name of a remote that a request names, which may not start with a dash, since git would read it as an option. */
+const remoteNameSchema = z
+  .string()
+  .min(1)
+  .refine(name => !name.startsWith("-"), "A remote name cannot start with a dash.")
+
 /** A git command that exchanges commits with a remote, with the options that the user chose for it. */
 export const syncRequestSchema = z.discriminatedUnion("command", [
   z.object({ command: z.literal("fetch") }),
   z.object({ command: z.literal("pull") }),
-  z.object({ command: z.literal("push"), forceWithLease: z.boolean() }),
+  z.object({
+    command: z.literal("push"),
+    forceWithLease: z.boolean(),
+    /** The remote that receives the branch under its own name and holds its new upstream, or null to add no `--set-upstream`. */
+    upstreamRemote: remoteNameSchema.nullable(),
+  }),
 ])
 
 /** A git command that exchanges commits with a remote, with its options. */
@@ -29,10 +43,13 @@ export type SyncRequest = z.infer<typeof syncRequestSchema>
 /** A git command that exchanges commits with a remote: `fetch`, `pull`, or `push`. */
 export type SyncCommand = SyncRequest["command"]
 
-/** Returns the arguments of git that run `request`: the name of the command, then an argument for each option that the user chose; the name alone without options, so that the repository's configuration decides what the command does, as in a terminal. */
+/** Returns the arguments of git that run `request`: the name of the command, then the arguments of each option that the user chose; the name alone without options, so that the repository's configuration decides what the command does, as in a terminal. */
 export function toSyncArgs(request: SyncRequest) {
   const args: string[] = [request.command]
-  if (request.command === "push" && request.forceWithLease) args.push("--force-with-lease")
+  if (request.command === "push") {
+    if (request.forceWithLease) args.push("--force-with-lease")
+    if (request.upstreamRemote !== null) args.push("--set-upstream", request.upstreamRemote, "HEAD")
+  }
   return args
 }
 

@@ -95,9 +95,10 @@ They take no arguments unless you choose an option, so the repository's Git conf
   The dialog opens with its Pull or Push button focused: press Enter or click it to run the command, or press Esc to close the dialog.
 - To replace the remote branch with a rewritten one, such as after an amend or a rebase, check Force with lease in the Push dialog.
   It runs `git push --force-with-lease`, which refuses when the remote branch changed since Git last fetched or pushed it.
+- To push a branch that has no upstream, check Set upstream in the Push dialog, and pick the remote when there are several: it runs `git push --set-upstream <remote> HEAD`.
+  Without the option, Push does what `git push` does with your configuration, which by default refuses such a branch; with Git's default push mode, `git config --global push.autoSetupRemote true` makes it set the upstream.
 - Cancel stops the running command.
 - When git fails, its output shows below the bar until you close it or run another command.
-- Push of a branch without an upstream does what `git push` does with your configuration, which by default refuses it: push it once with `git push -u origin HEAD` in a terminal, or turn on `git config --global push.autoSetupRemote true` so that Push sets the upstream.
 - Git cannot ask for a password or a passphrase here: set up a credential helper or an SSH agent on the machine of the workspace.
 
 ## Settings

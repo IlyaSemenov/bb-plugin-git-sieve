@@ -31,7 +31,7 @@ const buttons: readonly SyncButton[] = [
 
 /** Returns the request of `command` with no option chosen, which runs the command with no arguments. */
 function toPlainRequest(command: SyncCommand): SyncRequest {
-  return command === "push" ? { command, forceWithLease: false } : { command }
+  return command === "push" ? { command, forceWithLease: false, upstreamRemote: null } : { command }
 }
 
 /** The number of commits that the button of `command` shows, as the last status counted them: those that the branch is behind its upstream for Pull, and ahead of it for Push; null when there are none to show. */
@@ -51,10 +51,13 @@ function toCommitCount(command: SyncCommand, upstream: Upstream | undefined) {
 export function SyncBar({
   environmentId,
   upstream,
+  remotes,
 }: {
   environmentId: string
   /** How the branch differs from its upstream, as the status last read it, or undefined until a status is read. */
   upstream: Upstream | undefined
+  /** The remotes of the repository, as the status last read them, or undefined until a status is read. */
+  remotes: readonly string[] | undefined
 }) {
   const sync = experimental_useRpcMutation({ contract: serverContract, method: "sync" })
   const cancel = experimental_useRpcMutation({ contract: serverContract, method: "cancelSync" })
@@ -133,6 +136,8 @@ export function SyncBar({
         >
           <SyncOptions
             request={confirming.request}
+            upstream={upstream}
+            remotes={remotes}
             onChange={request => setConfirming({ ...confirming, request })}
           />
         </SyncConfirmDialog>

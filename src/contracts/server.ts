@@ -14,7 +14,7 @@ import {
   workspacePrefixSchema,
 } from "./changes"
 import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
-import { syncRequestSchema, syncResultSchema, upstreamSchema } from "./sync"
+import { remotesSchema, syncRequestSchema, syncResultSchema, upstreamSchema } from "./sync"
 
 const environmentIdSchema = z.string().min(1)
 
@@ -38,6 +38,7 @@ export const serverContract = defineRpcContract({
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
         upstream: upstreamSchema,
+        remotes: remotesSchema,
       }),
       notApplicableSchema,
     ]),

@@ -145,7 +145,7 @@ describe("createGitHandlers", () => {
       await handlers.sync(
         {
           environmentId: "remote",
-          request: { command: "push", forceWithLease: true },
+          request: { command: "push", forceWithLease: true, upstreamRemote: "fork" },
           runId: "run",
         },
         context,
@@ -153,7 +153,10 @@ describe("createGitHandlers", () => {
     ).toEqual({ outcome: "done" })
     expect(call).toHaveBeenCalledWith(
       "sync",
-      { cwd: "/home/user/remote", request: { command: "push", forceWithLease: true } },
+      {
+        cwd: "/home/user/remote",
+        request: { command: "push", forceWithLease: true, upstreamRemote: "fork" },
+      },
       { hostId: "host_remote", signal: expect.any(AbortSignal), timeoutMs: 30 * 60 * 1000 },
     )
     expect(invalidate).toHaveBeenCalledWith([toChangesTag("remote")])
@@ -195,7 +198,11 @@ describe("createGitHandlers", () => {
       context,
     )
     void handlers.sync(
-      { environmentId: "remote", request: { command: "push", forceWithLease: false }, runId: "2" },
+      {
+        environmentId: "remote",
+        request: { command: "push", forceWithLease: false, upstreamRemote: null },
+        runId: "2",
+      },
       context,
     )
     await vi.waitFor(() => expect(signals.size).toBe(2))
@@ -208,7 +215,11 @@ describe("createGitHandlers", () => {
     const call = vi.fn()
     const handlers = createHandlers(call as never)
     const canceled = handlers.sync(
-      { environmentId: "remote", request: { command: "push", forceWithLease: false }, runId: "1" },
+      {
+        environmentId: "remote",
+        request: { command: "push", forceWithLease: false, upstreamRemote: null },
+        runId: "1",
+      },
       context,
     )
     // Before the environment loads.

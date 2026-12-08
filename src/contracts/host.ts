@@ -14,7 +14,7 @@ import {
   workspacePrefixSchema,
 } from "./changes"
 import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
-import { syncRequestSchema, syncResultSchema, upstreamSchema } from "./sync"
+import { remotesSchema, syncRequestSchema, syncResultSchema, upstreamSchema } from "./sync"
 
 /** An absolute directory on the host, inside the repository to read. */
 const cwdSchema = z.string().min(1)
@@ -31,6 +31,7 @@ export const hostContract = defineRpcContract({
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
         upstream: upstreamSchema,
+        remotes: remotesSchema,
       }),
       notGitRepoSchema,
     ]),

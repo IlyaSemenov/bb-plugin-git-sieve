@@ -98,6 +98,7 @@ describe("git reads", () => {
         workspacePrefix: "dir/",
         stagedCount: 3,
         upstream: null,
+        remotes: [],
         // Only the files of the workspace, `dir/`, can open.
         unstaged: [
           { path: "partly staged.txt", kind: "modified", cannotOpen: true },
