@@ -36,12 +36,12 @@ async function readWorkspacePrefix(cwd: string, signal?: AbortSignal) {
   return (await runGit(cwd, ["rev-parse", "--show-prefix"], { signal })).replace(/\n$/, "")
 }
 
-/** Reads the unstaged and staged changes of the repository that contains `cwd`. */
+/** Reads the unstaged and staged changes of the repository that contains `cwd`, and how its branch differs from its upstream. */
 export async function readStatusOutcome(cwd: string, signal?: AbortSignal) {
   const root = await findRepositoryRoot(cwd, signal)
   if (root === null) return { outcome: "not_git_repo" as const }
   const workspacePrefix = await readWorkspacePrefix(cwd, signal)
-  const status = await readStatus(root, { signal })
+  const status = await readStatus(root, { signal, withUpstream: true })
   // Checks the working files of only the changes that fit the budget, then limits them again with their marks, which count against it.
   const unmarked = limitStatus(status)
   const unopenable = await findUnopenableFiles(
@@ -58,7 +58,13 @@ export async function readStatusOutcome(cwd: string, signal?: AbortSignal) {
   const changes = { ...marked, truncated: unmarked.truncated || marked.truncated }
   // Counts the staged changes that the lists leave out too, so that the commit button knows whether the index holds any.
   const stagedCount = status.staged.length + status.skipped.staged.length
-  return { outcome: "available" as const, workspacePrefix, stagedCount, ...changes }
+  return {
+    outcome: "available" as const,
+    workspacePrefix,
+    stagedCount,
+    upstream: status.upstream,
+    ...changes,
+  }
 }
 
 /**

@@ -137,6 +137,69 @@ describe("createGitHandlers", () => {
     expect(invalidate).not.toHaveBeenCalled()
   })
 
+  test("runs a sync command on the environment's host and refreshes its changes", async () => {
+    const call = vi.fn(async () => ({ outcome: "done" as const }))
+    const invalidate = vi.fn()
+    const handlers = createHandlers(call as never, invalidate)
+    expect(
+      await handlers.sync({ environmentId: "remote", command: "push", runId: "run" }, context),
+    ).toEqual({ outcome: "done" })
+    expect(call).toHaveBeenCalledWith(
+      "sync",
+      { cwd: "/home/user/remote", command: "push" },
+      { hostId: "host_remote", signal: expect.any(AbortSignal), timeoutMs: 30 * 60 * 1000 },
+    )
+    expect(invalidate).toHaveBeenCalledWith([toChangesTag("remote")])
+  })
+
+  test("refreshes the changes after a sync command that git refused, which may have changed them", async () => {
+    const failed = {
+      outcome: "failed" as const,
+      message: "CONFLICT (content): Merge conflict in a",
+    }
+    const invalidate = vi.fn()
+    const handlers = createHandlers((async () => failed) as never, invalidate)
+    expect(
+      await handlers.sync({ environmentId: "local", command: "pull", runId: "run" }, context),
+    ).toEqual(failed)
+    expect(invalidate).toHaveBeenCalledWith([toChangesTag("local")])
+  })
+
+  test("stops the sync command of the canceled run, and leaves other runs of its environment", async () => {
+    const signals = new Map<string, AbortSignal>()
+    const call = vi.fn(
+      (_method: string, { command }: { command: string }, { signal }: { signal: AbortSignal }) => {
+        signals.set(command, signal)
+        return new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => reject(new Error("The call was canceled."))),
+        )
+      },
+    )
+    const handlers = createHandlers(call as never)
+    const canceled = handlers.sync(
+      { environmentId: "remote", command: "fetch", runId: "1" },
+      context,
+    )
+    void handlers.sync({ environmentId: "remote", command: "push", runId: "2" }, context)
+    await vi.waitFor(() => expect(signals.size).toBe(2))
+    expect(await handlers.cancelSync({ runId: "1" }, context)).toBeNull()
+    expect(await canceled).toEqual({ outcome: "canceled" })
+    expect(signals.get("push")?.aborted).toBe(false)
+  })
+
+  test("does not start a sync command canceled while its environment loads", async () => {
+    const call = vi.fn()
+    const handlers = createHandlers(call as never)
+    const canceled = handlers.sync(
+      { environmentId: "remote", command: "push", runId: "1" },
+      context,
+    )
+    // Before the environment loads.
+    await handlers.cancelSync({ runId: "1" }, context)
+    expect(await canceled).toEqual({ outcome: "canceled" })
+    expect(call).not.toHaveBeenCalled()
+  })
+
   test.each([
     ["pathless", "The environment has no workspace directory."],
     ["plain", "The environment's workspace is not a git repository."],
@@ -155,6 +218,9 @@ describe("createGitHandlers", () => {
     expect(
       await handlers.commit({ environmentId, message: "Add a", amendOf: null }, context),
     ).toEqual(notApplicable)
+    expect(await handlers.sync({ environmentId, command: "fetch", runId: "run" }, context)).toEqual(
+      notApplicable,
+    )
     expect(call).not.toHaveBeenCalled()
   })
 

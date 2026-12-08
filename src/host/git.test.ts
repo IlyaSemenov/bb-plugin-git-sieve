@@ -1,11 +1,22 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 import { findRepositoryRoot, GitError, maxStderrBytes, runGit } from "./git"
 import { createTestRepository } from "./testing"
+
+/** Whether the process `pid` runs: neither gone nor a zombie that waits for its parent to reap it. */
+function isRunning(pid: number) {
+  const ps = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" })
+  if (ps.error !== undefined) throw ps.error
+  // `ps` exits with 1, printing nothing, for a process that is gone.
+  if (ps.status === 1 && ps.stdout === "") return false
+  if (ps.status !== 0) throw new Error(`ps failed with exit code ${ps.status}: ${ps.stderr}`)
+  return !ps.stdout.trim().startsWith("Z")
+}
 
 describe("runGit", () => {
   test("reports the first bytes of a long standard error", async () => {
@@ -24,6 +35,29 @@ describe("runGit", () => {
     const input = "x".repeat(16 * 1024 * 1024)
     expect(await runGit(tmpdir(), ["--version"], { input })).toMatch(/^git version /)
   })
+
+  test.skipIf(process.platform === "win32")(
+    "stops the processes that git started when the signal aborts",
+    async () => {
+      const directory = mkdtempSync(join(tmpdir(), "git-sieve-stop-"))
+      try {
+        const controller = new AbortController()
+        // A process of the alias's shell that outlives git and the shell when only they stop, as a test run of a hook does; it writes its id once it runs.
+        const alias = "alias.slow=!sh -c 'echo $$ > pid; exec sleep 30' & wait"
+        const run = runGit(directory, ["-c", alias, "slow"], { signal: controller.signal }).catch(
+          (error: unknown) => error,
+        )
+        const pidPath = join(directory, "pid")
+        await vi.waitFor(() => expect(readFileSync(pidPath, "utf8")).toMatch(/^\d+\n$/))
+        const pid = Number(readFileSync(pidPath, "utf8"))
+        controller.abort(new Error("Stopped."))
+        expect(await run).toEqual(new Error("Stopped."))
+        await vi.waitFor(() => expect(isRunning(pid)).toBe(false))
+      } finally {
+        rmSync(directory, { recursive: true, force: true })
+      }
+    },
+  )
 })
 
 describe("findRepositoryRoot", () => {

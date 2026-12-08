@@ -27,6 +27,7 @@ describe("parseStatus", () => {
       staged: [{ path: "src/app.ts", kind: "modified" }],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -45,6 +46,7 @@ describe("parseStatus", () => {
       staged: [{ path: "added.ts", kind: "added" }],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -57,6 +59,7 @@ describe("parseStatus", () => {
       staged: [],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -69,6 +72,7 @@ describe("parseStatus", () => {
       staged: [{ path: "new name.ts", origPath: "old name.ts", kind: "renamed" }],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -78,6 +82,7 @@ describe("parseStatus", () => {
       staged: [{ path: "copy.ts", origPath: "source.ts", kind: "copied" }],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -89,6 +94,7 @@ describe("parseStatus", () => {
       staged: [],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -107,6 +113,7 @@ describe("parseStatus", () => {
       staged: [],
       skipped: { unstaged: ["untracked\uFFFD", "conflicted\uFFFD"], staged: ["staged\uFFFD"] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -121,6 +128,7 @@ describe("parseStatus", () => {
       staged: [],
       skipped: { unstaged: [], staged: ["new.ts"] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 
@@ -140,13 +148,35 @@ describe("parseStatus", () => {
     ).toMatchObject({ uncommittedSubmodules: ["dirty"] })
   })
 
-  test("skips headers and ignored files", () => {
+  test("ignores the branch oid header and ignored files", () => {
     expect(parse("# branch.oid (initial)", "! build/out.js")).toEqual({
       unstaged: [],
       staged: [],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
+  })
+
+  test("reads how the branch differs from its upstream", () => {
+    expect(
+      parse(
+        "# branch.oid 1111111111111111111111111111111111111111",
+        "# branch.head main",
+        "# branch.upstream origin/main",
+        "# branch.ab +2 -1",
+      ),
+    ).toMatchObject({ upstream: { name: "origin/main", counts: { ahead: 2, behind: 1 } } })
+  })
+
+  test("reads an upstream whose branch is gone", () => {
+    expect(
+      parse(
+        "# branch.oid 1111111111111111111111111111111111111111",
+        "# branch.head main",
+        "# branch.upstream origin/gone",
+      ),
+    ).toMatchObject({ upstream: { name: "origin/gone", counts: null } })
   })
 
   test("reads empty output as no changes", () => {
@@ -155,6 +185,7 @@ describe("parseStatus", () => {
       staged: [],
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
   })
 

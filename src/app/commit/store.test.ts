@@ -33,32 +33,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("updateCommitState", () => {
-  test("changes the commit of one review and notifies only its listeners", () => {
-    const changed = vi.fn()
-    const other = vi.fn()
-    const stop1 = subscribeCommitState("update-1", changed)
-    const stop2 = subscribeCommitState("update-2", other)
-    updateCommitState("update-1", () => ({ isCommitting: true }))
-    expect({
-      changed: getCommitState("update-1").isCommitting,
-      untouched: getCommitState("update-2").isCommitting,
-      notifications: [changed.mock.calls.length, other.mock.calls.length],
-    }).toEqual({ changed: true, untouched: false, notifications: [1, 0] })
-    stop1()
-    stop2()
-  })
-
-  test("notifies nobody when nothing changes", () => {
-    const listener = vi.fn()
-    const stop = subscribeCommitState("update-3", listener)
-    updateCommitState("update-3", () => ({}))
-    updateCommitState("update-3", state => ({ isCommitting: state.isCommitting }))
-    expect(listener).not.toHaveBeenCalled()
-    stop()
-  })
-})
-
 describe("draft storage", () => {
   test("starts a review with the draft and the dropped amend that the browser stored, as after a reload", () => {
     const draft = { ...emptyCommitDraft, subject: "Add stored" }

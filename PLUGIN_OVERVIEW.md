@@ -10,11 +10,12 @@ Inspired by the staging workflow of [Fork](https://git-fork.com/), the Git clien
 - Two file trees, **Unstaged** and **Staged**. A partly staged file appears in both, each with its own part of the change.
 - The diff of the selected files and directories: select them in Unstaged to see their unstaged changes, or in Staged to see their staged changes.
 - Several entries at once: Shift-click or Shift+↑/↓ selects a range, ⌘-click (Ctrl-click on Windows and Linux) adds an entry or removes it, and ⌘A (Ctrl+A) selects them all.
+- Fetch, Pull, and Push buttons above the lists. Pull and Push show how many commits the branch is behind and ahead of its upstream.
 - Keyboard controls: arrows move and expand or collapse directories, Tab switches lists, Enter stages or unstages the selected files and directories, Shift+Enter stages or unstages them all, O opens the file, and ⌘Enter (Ctrl+Enter on Windows and Linux) opens a panel that commits what you staged or amends the last commit.
 
 ## How it works
 
-Git runs on the machine that holds the thread's workspace, so the tab works the same for local and remote threads. Enter moves changes between the lists by changing only the index, and the commit panel makes a commit, or replaces the last one when you amend it.
+Git runs on the machine that holds the thread's workspace, so the tab works the same for local and remote threads. Enter moves changes between the lists by changing only the index. The commit panel makes a commit, or replaces the last one when you amend it, and Fetch, Pull, and Push run the git commands of the same name.
 
 ## Requirements
 

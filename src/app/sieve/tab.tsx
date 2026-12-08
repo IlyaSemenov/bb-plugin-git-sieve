@@ -29,8 +29,10 @@ import { CommitPanel } from "../commit/panel"
 import { dropStaleCommitAmend, runCommit, updateCommitState, useCommitState } from "../commit/store"
 import { useCopyPath } from "../copy-path"
 import { DiffPane } from "../diff-pane"
+import { useNoticeExpiry } from "../notice"
 import { useFileOpener } from "../open-file"
 import { toggleDiffView, usePreferences, zoomDiff } from "../preferences"
+import { SyncBar } from "../sync/bar"
 
 import { SieveBar, toGridRows } from "./bar"
 import { focusElement, toSieveRootProps, useSieveFocusTarget } from "./focus"
@@ -128,9 +130,6 @@ const reviews = new Map<string, Review>()
 /** The fraction of the diff pane's height that Space and Page Down scroll, keeping a few lines of context. */
 const diffPageFraction = 0.9
 
-/** How long the bar shows the commit that was just made. */
-const commitNoticeMs = 6000
-
 /** The Unstaged and Staged lists side by side, with the diff of the active list's selection below them. */
 function Sieve({
   reviewKey,
@@ -179,16 +178,10 @@ function Sieve({
     if (!isLastLoaded) return
     dropStaleCommitAmend(reviewKey, last)
   }, [reviewKey, isLastLoaded, last, commitState.draft, commitState.isCommitting])
-  useEffect(() => {
-    if (notice === null) return
+  useNoticeExpiry(notice, shown =>
     // Clears only this notice, not one of a later commit.
-    const timer = setTimeout(
-      () =>
-        updateCommitState(reviewKey, state => (state.notice === notice ? { notice: null } : {})),
-      commitNoticeMs,
-    )
-    return () => clearTimeout(timer)
-  }, [reviewKey, notice])
+    updateCommitState(reviewKey, state => (state.notice === shown ? { notice: null } : {})),
+  )
   const unstagedRef = useRef<HTMLDivElement>(null)
   const stagedRef = useRef<HTMLDivElement>(null)
   const listRefs = { unstaged: unstagedRef, staged: stagedRef }
@@ -323,85 +316,88 @@ function Sieve({
   )
 
   return (
-    <div
-      ref={layoutRef}
-      className="grid h-full min-h-0"
-      style={{
-        gridTemplateRows: toGridRows(preferences.listsShare),
-        gridTemplateColumns: toGridColumns(preferences.unstagedShare),
-      }}
-    >
-      <div className="relative flex min-h-0 min-w-0 flex-col border-r border-border">
-        {renderList("unstaged", "Unstaged")}
-        <ListsSplitter containerRef={layoutRef} />
-      </div>
-      <div className="flex min-h-0 min-w-0 flex-col">{renderList("staged", "Staged")}</div>
-      <SieveBar
-        containerRef={layoutRef}
-        preferences={preferences}
-        commit={{
-          title: isCommitOpen ? toCommitTitle(commitState.draft, stagedCount) : null,
-          isEnabled: canOpenCommit,
-          isClosable: !commitState.isCommitting,
-          notice: notice?.text ?? null,
-          onOpen: openCommit,
-          onClose: closeCommit,
+    <div className="flex h-full min-h-0 flex-col">
+      <SyncBar environmentId={environmentId} upstream={changes?.upstream} />
+      <div
+        ref={layoutRef}
+        className="grid min-h-0 flex-1"
+        style={{
+          gridTemplateRows: toGridRows(preferences.listsShare),
+          gridTemplateColumns: toGridColumns(preferences.unstagedShare),
         }}
-      />
-      {/* The commit panel takes the place of the diff, below the lists that show what it commits. */}
-      <div ref={diffRef} className="col-span-2 min-h-0 overflow-auto">
-        {isCommitOpen ? (
-          <CommitPanel
-            draft={commitState.draft}
-            onDraftChange={changeCommitDraft}
-            stagedCount={stagedCount}
-            last={last}
-            isCommitting={commitState.isCommitting}
-            error={commitState.error}
-            isAmendDropped={commitState.isAmendDropped}
-            onCommit={() =>
-              void runCommit(reviewKey, draft =>
-                commit.mutate({
-                  environmentId,
-                  message: toDraftMessage(draft),
-                  amendOf: draft.amendOf,
-                }),
-              )
-            }
-            onClose={closeCommit}
-          />
-        ) : changes === null ? (
-          status.error === null ? (
-            <p className="p-3 text-xs text-muted-foreground">Loading…</p>
-          ) : (
-            <p className="p-3 text-xs text-destructive">{status.error.message}</p>
-          )
-        ) : (
-          <>
-            {status.error !== null && (
-              <p className="px-3 pt-3 text-xs text-destructive">
-                Could not refresh the changes: {status.error.message}
-              </p>
-            )}
-            {changes.truncated && (
-              <p className="px-3 pt-3 text-xs text-muted-foreground">
-                Some changes may not be listed.
-              </p>
-            )}
-            <DiffPane
-              environmentId={environmentId}
-              side={activeSide}
-              paths={toSelectedPaths(rows[activeSide], states[activeSide])}
-              enabled={isVisible}
-              view={preferences}
-              headers={{
-                opener,
-                copiedPaths: copyPath.copiedPaths,
-                onCopy: copyPath.copy,
-              }}
+      >
+        <div className="relative flex min-h-0 min-w-0 flex-col border-r border-border">
+          {renderList("unstaged", "Unstaged")}
+          <ListsSplitter containerRef={layoutRef} />
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-col">{renderList("staged", "Staged")}</div>
+        <SieveBar
+          containerRef={layoutRef}
+          preferences={preferences}
+          commit={{
+            title: isCommitOpen ? toCommitTitle(commitState.draft, stagedCount) : null,
+            isEnabled: canOpenCommit,
+            isClosable: !commitState.isCommitting,
+            notice: notice?.text ?? null,
+            onOpen: openCommit,
+            onClose: closeCommit,
+          }}
+        />
+        {/* The commit panel takes the place of the diff, below the lists that show what it commits. */}
+        <div ref={diffRef} className="col-span-2 min-h-0 overflow-auto">
+          {isCommitOpen ? (
+            <CommitPanel
+              draft={commitState.draft}
+              onDraftChange={changeCommitDraft}
+              stagedCount={stagedCount}
+              last={last}
+              isCommitting={commitState.isCommitting}
+              error={commitState.error}
+              isAmendDropped={commitState.isAmendDropped}
+              onCommit={() =>
+                void runCommit(reviewKey, draft =>
+                  commit.mutate({
+                    environmentId,
+                    message: toDraftMessage(draft),
+                    amendOf: draft.amendOf,
+                  }),
+                )
+              }
+              onClose={closeCommit}
             />
-          </>
-        )}
+          ) : changes === null ? (
+            status.error === null ? (
+              <p className="p-3 text-xs text-muted-foreground">Loading…</p>
+            ) : (
+              <p className="p-3 text-xs text-destructive">{status.error.message}</p>
+            )
+          ) : (
+            <>
+              {status.error !== null && (
+                <p className="px-3 pt-3 text-xs text-destructive">
+                  Could not refresh the changes: {status.error.message}
+                </p>
+              )}
+              {changes.truncated && (
+                <p className="px-3 pt-3 text-xs text-muted-foreground">
+                  Some changes may not be listed.
+                </p>
+              )}
+              <DiffPane
+                environmentId={environmentId}
+                side={activeSide}
+                paths={toSelectedPaths(rows[activeSide], states[activeSide])}
+                enabled={isVisible}
+                view={preferences}
+                headers={{
+                  opener,
+                  copiedPaths: copyPath.copiedPaths,
+                  onCopy: copyPath.copy,
+                }}
+              />
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

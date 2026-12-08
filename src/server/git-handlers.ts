@@ -1,4 +1,4 @@
-// Serves the frontend's git reads, moves of changes, and commits by running git on the machine of the requested environment.
+// Serves the frontend's git reads, moves of changes, commits, and sync commands by running git on the machine of the requested environment.
 
 import type {
   BbPluginApi,
@@ -9,8 +9,8 @@ import type {
 import type { hostContract } from "../contracts/host"
 import { type serverContract, toChangesTag } from "../contracts/server"
 
-/** How long a commit may run with its hooks. */
-const maxCommitMs = 30 * 60 * 1000
+/** The longest that a commit or a sync command may run, such as a commit whose hooks run a test suite or a push over a slow network: the most the SDK allows, rather than its 30 seconds. */
+const maxLongWriteMs = 30 * 60 * 1000
 
 /** Where git runs for an environment, or why it cannot. */
 type Workspace =
@@ -36,12 +36,14 @@ async function resolveWorkspace(
   return { outcome: "available", hostId: environment.hostId, cwd: environment.path }
 }
 
-/** Creates the handlers of the server contract, which run git through the host entry; `invalidate` refreshes the reads that a move or a commit changes. */
+/** Creates the handlers of the server contract, which run git through the host entry; `invalidate` refreshes the reads that a move, a commit, or a sync command changes. */
 export function createGitHandlers(
   sdk: BbPluginApi["sdk"],
   host: ExperimentalHostClient<typeof hostContract>,
   invalidate: (tags: readonly string[]) => void,
 ): ExperimentalPluginRpcHandlersWithContext<typeof serverContract> {
+  // The stops of the running sync commands by run id: the frontend's call takes no signal of its own, so Cancel reaches them through `cancelSync`.
+  const syncStops = new Map<string, AbortController>()
   return {
     status: async ({ environmentId }, { experimental_signal: signal }) => {
       const workspace = await resolveWorkspace(sdk, environmentId, signal)
@@ -91,12 +93,39 @@ export function createGitHandlers(
       const committed = await host.call(
         "commit",
         { cwd: workspace.cwd, message, amendOf },
-        // Hooks may run a test suite: the most the SDK allows, rather than its 30 seconds.
-        { hostId: workspace.hostId, signal, timeoutMs: maxCommitMs },
+        { hostId: workspace.hostId, signal, timeoutMs: maxLongWriteMs },
       )
       // The lists and the last commit follow the commit at once, before bb reports the change.
       if (committed.outcome === "committed") invalidate([toChangesTag(environmentId)])
       return committed.outcome === "not_git_repo" ? notGitRepo : committed
+    },
+    sync: async ({ environmentId, command, runId }, { experimental_signal: callSignal }) => {
+      const stop = new AbortController()
+      // Kept before the first wait, so that a Cancel right after the click stops the command before it starts.
+      syncStops.set(runId, stop)
+      const signal = AbortSignal.any([callSignal, stop.signal])
+      try {
+        const workspace = await resolveWorkspace(sdk, environmentId, signal)
+        if (workspace.outcome !== "available") return workspace
+        signal.throwIfAborted()
+        const result = await host.call(
+          "sync",
+          { cwd: workspace.cwd, command },
+          { hostId: workspace.hostId, signal, timeoutMs: maxLongWriteMs },
+        )
+        return result.outcome === "not_git_repo" ? notGitRepo : result
+      } catch (error) {
+        if (stop.signal.aborted) return { outcome: "canceled" as const }
+        throw error
+      } finally {
+        syncStops.delete(runId)
+        // Even a failed or stopped command may have changed the branches or the working tree, such as a pull that stopped at a conflict.
+        invalidate([toChangesTag(environmentId)])
+      }
+    },
+    cancelSync: ({ runId }) => {
+      syncStops.get(runId)?.abort()
+      return null
     },
   }
 }

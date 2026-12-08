@@ -14,8 +14,12 @@ import {
   workspacePrefixSchema,
 } from "./changes"
 import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
+import { syncCommandSchema, syncResultSchema, upstreamSchema } from "./sync"
 
 const environmentIdSchema = z.string().min(1)
+
+/** The id of one run of a sync command, which Cancel names to stop that run alone. */
+const syncRunIdSchema = z.string().min(1)
 
 const notApplicableSchema = z.object({ outcome: z.literal("not_applicable"), message: z.string() })
 
@@ -33,6 +37,7 @@ export const serverContract = defineRpcContract({
         outcome: z.literal("available"),
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
+        upstream: upstreamSchema,
       }),
       notApplicableSchema,
     ]),
@@ -73,5 +78,23 @@ export const serverContract = defineRpcContract({
   commit: {
     input: commitInputSchema.extend({ environmentId: environmentIdSchema }),
     output: z.union([commitResultSchema, notApplicableSchema]),
+  },
+  /** Runs `git fetch`, `git pull`, or `git push` as the run `runId`, which the frontend chooses; it is `canceled` when `cancelSync` stops it. */
+  sync: {
+    input: z.object({
+      environmentId: environmentIdSchema,
+      command: syncCommandSchema,
+      runId: syncRunIdSchema,
+    }),
+    output: z.union([
+      syncResultSchema,
+      z.object({ outcome: z.literal("canceled") }),
+      notApplicableSchema,
+    ]),
+  },
+  /** Stops the sync command of the run `runId`; it does nothing once the run ended. */
+  cancelSync: {
+    input: z.object({ runId: syncRunIdSchema }),
+    output: z.null(),
   },
 })

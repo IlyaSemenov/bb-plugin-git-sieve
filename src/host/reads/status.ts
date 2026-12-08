@@ -1,6 +1,7 @@
 // Reads the unstaged and staged changes of a repository from `git status --porcelain=v2`.
 
 import type { Change, ChangeKind, Side } from "../../contracts/changes"
+import type { Upstream } from "../../contracts/sync"
 import { GitOutputTooLargeError, runGitBuffer } from "../git"
 
 const kindsByCode: Readonly<Record<string, ChangeKind>> = {
@@ -67,6 +68,17 @@ export interface ParsedStatus {
   skipped: Record<Side, string[]>
   /** The paths of submodules whose unstaged change lies in their own working tree only, with no new commit that the index could record. */
   uncommittedSubmodules: string[]
+  /** How the branch differs from its upstream, which only a status read with `--branch` reports; null without one. */
+  upstream: Upstream
+}
+
+/** Returns `upstream` with what the header `record` says about it: `# branch.upstream <name>` names it, and `# branch.ab +<ahead> -<behind>`, which git prints after it only when the upstream branch exists, counts the commits. */
+function readUpstreamHeader(upstream: Upstream, record: string): Upstream {
+  const name = /^# branch\.upstream (.+)$/.exec(record)?.[1]
+  if (name !== undefined) return { name, counts: null }
+  const counts = /^# branch\.ab \+(\d+) -(\d+)$/.exec(record)
+  if (counts === null || upstream === null) return upstream
+  return { ...upstream, counts: { ahead: Number(counts[1]), behind: Number(counts[2]) } }
 }
 
 /**
@@ -82,6 +94,7 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
     staged: [],
     skipped: { unstaged: [], staged: [] },
     uncommittedSubmodules: [],
+    upstream: null,
   }
   const add = (side: Side, change: Change | null, valid: boolean) => {
     if (change === null) return
@@ -92,8 +105,10 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
     const { text: record, valid } = records[index]!
     if (record === "") continue
     switch (record[0]) {
-      // Headers and ignored files.
       case "#":
+        status.upstream = readUpstreamHeader(status.upstream, record)
+        break
+      // Ignored files.
       case "!":
         break
       case "?":
@@ -136,15 +151,25 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
 const maxStatusOutputBytes = 64 * 1024 * 1024
 
 /**
- * Reads the unstaged and staged changes of the repository at `root`, listing every untracked file.
+ * Reads the unstaged and staged changes of the repository at `root`, listing every untracked file, and with `withUpstream` how the branch differs from its upstream.
  *
  * It rejects when the status output exceeds {@link maxStatusOutputBytes}: a working tree with that many changes, such as hundreds of thousands of untracked files, is not supported.
  */
-export async function readStatus(root: string, { signal }: { signal?: AbortSignal } = {}) {
+export async function readStatus(
+  root: string,
+  { signal, withUpstream = false }: { signal?: AbortSignal; withUpstream?: boolean } = {},
+) {
   try {
     const output = await runGitBuffer(
       root,
-      ["status", "--porcelain=v2", "-z", "--untracked-files=all"],
+      [
+        "status",
+        "--porcelain=v2",
+        "-z",
+        "--untracked-files=all",
+        // Only on request: counting the commits of far apart branches walks their history.
+        ...(withUpstream ? ["--branch"] : []),
+      ],
       { signal, maxOutputBytes: maxStatusOutputBytes },
     )
     return parseStatus(decodeRecords(output))

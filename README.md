@@ -30,8 +30,9 @@ To use another shortcut, rebind "Git Sieve: toggle" in Settings → Keyboard.
 
 The tab has these parts:
 
-- **Unstaged**, top left: the changes in the working tree, including untracked files.
-- **Staged**, top right: the changes in the index.
+- **Sync bar**, top: buttons that [fetch, pull, and push](#fetch-pull-and-push); Pull shows how many commits the branch is behind its upstream, and Push how many it is ahead, as Git last saw the upstream: Fetch updates it.
+- **Unstaged**, below the sync bar on the left: the changes in the working tree, including untracked files.
+- **Staged**, beside it on the right: the changes in the index.
   Drag the border between the lists to resize them, or double-click it to split them evenly.
 - **Bar** between the lists and the diff: drag it to resize them, or double-click it to restore their sizes.
   Its buttons on the left toggle line wrapping, the side-by-side view, and line numbers of the diff, and make the diff's text smaller or larger.
@@ -82,6 +83,19 @@ The commit panel takes the place of the diff, below the lists.
 The repository's hooks run as they do for `git commit` in a terminal.
 When git refuses the commit, such as when a hook fails, the panel shows git's output and keeps your message.
 If the panel loses contact with bb while committing, check the repository before you try again: the commit may have been made.
+
+## Fetch, pull, and push
+
+Click Fetch, Pull, or Push on the sync bar to run `git fetch`, `git pull`, or `git push` in the workspace, as you would in a terminal.
+They take no arguments, so the repository's Git configuration decides what they do, such as whether Pull rebases, and they refuse what git refuses, such as a pull of a branch that diverged from its upstream when Git is not told how to reconcile them.
+
+- Pull and Push first ask in a dialog, so that a misclick does not change the branch or start a CI pipeline.
+  The dialog shows the command and, when available, how the branch stands against its upstream in the words of `git status`.
+  Press Enter or click its button to run the command, or Esc to close the dialog.
+- Cancel stops the running command.
+- When git fails, its output shows below the bar until you close it or run another command.
+- Push of a branch without an upstream does what `git push` does with your configuration, which by default refuses it: push it once with `git push -u origin HEAD` in a terminal, or turn on `git config --global push.autoSetupRemote true` so that Push sets the upstream.
+- Git cannot ask for a password or a passphrase here: set up a credential helper or an SSH agent on the machine of the workspace.
 
 ## Settings
 

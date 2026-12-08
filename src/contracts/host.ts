@@ -14,6 +14,7 @@ import {
   workspacePrefixSchema,
 } from "./changes"
 import { commitInputSchema, commitResultSchema, lastCommitSchema } from "./commit"
+import { syncCommandSchema, syncResultSchema, upstreamSchema } from "./sync"
 
 /** An absolute directory on the host, inside the repository to read. */
 const cwdSchema = z.string().min(1)
@@ -29,6 +30,7 @@ export const hostContract = defineRpcContract({
         outcome: z.literal("available"),
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
+        upstream: upstreamSchema,
       }),
       notGitRepoSchema,
     ]),
@@ -61,5 +63,10 @@ export const hostContract = defineRpcContract({
   commit: {
     input: commitInputSchema.extend({ cwd: cwdSchema }),
     output: z.union([commitResultSchema, notGitRepoSchema]),
+  },
+  /** Runs `git fetch`, `git pull`, or `git push`. */
+  sync: {
+    input: z.object({ cwd: cwdSchema, command: syncCommandSchema }),
+    output: z.union([syncResultSchema, notGitRepoSchema]),
   },
 })

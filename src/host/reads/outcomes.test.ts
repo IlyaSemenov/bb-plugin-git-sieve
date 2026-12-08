@@ -97,6 +97,7 @@ describe("git reads", () => {
         outcome: "available",
         workspacePrefix: "dir/",
         stagedCount: 3,
+        upstream: null,
         // Only the files of the workspace, `dir/`, can open.
         unstaged: [
           { path: "partly staged.txt", kind: "modified", cannotOpen: true },
@@ -119,6 +120,7 @@ describe("git reads", () => {
           staged: [],
           skipped,
           uncommittedSubmodules: [],
+          upstream: null,
         })
         const status = await readStatusOutcome(repository.root)
         return status.outcome === "available" && status.stagedCount
@@ -189,6 +191,7 @@ describe("git reads", () => {
         staged: [],
         skipped: noneSkipped,
         uncommittedSubmodules: [],
+        upstream: null,
       })
       const result = await readDiffsOutcome(
         repository.root,
@@ -412,6 +415,7 @@ describe("marks of files missing from the working tree", () => {
       staged: deleted("staged"),
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
+      upstream: null,
     })
     const status = await readStatusOutcome(repository.root)
     expect({

@@ -1,6 +1,7 @@
 // Runs git on the host.
 
 import { spawn } from "node:child_process"
+import { stripVTControlCharacters } from "node:util"
 
 import { createByteSink } from "./byte-sink"
 
@@ -39,6 +40,9 @@ export class GitOutputTooLargeError extends Error {
 
 const defaultMaxOutputBytes = 8 * 1024 * 1024
 
+/** Whether git runs as the leader of its own process group, which POSIX systems support. */
+const isProcessGroupLeader = process.platform !== "win32"
+
 /** The most bytes of standard error that a failure reports. */
 export const maxStderrBytes = 64 * 1024
 
@@ -46,6 +50,7 @@ export const maxStderrBytes = 64 * 1024
  * Runs git in `cwd` and passes its standard output to `onOutput` chunk by chunk.
  *
  * When `onOutput` returns false, git is stopped and the run succeeds whatever git's exit.
+ * When `signal` aborts, git is stopped, on POSIX systems with the processes of its process group, such as hooks, and the run rejects with the signal's reason.
  * It rejects with {@link GitError} on an exit code outside `okExitCodes`.
  */
 export function streamGit(
@@ -56,9 +61,14 @@ export function streamGit(
 ) {
   const { signal, okExitCodes = [0], input } = options
   return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
     const child = spawn("git", args, {
       cwd,
-      signal,
+      // Its own process group, which `stop` ends as a whole, as Ctrl+C in a terminal does; Windows has no process groups.
+      detached: isProcessGroupLeader,
       stdio: ["pipe", "pipe", "pipe"],
       env: {
         ...process.env,
@@ -66,6 +76,8 @@ export function streamGit(
         GIT_OPTIONAL_LOCKS: "0",
         // English messages, which findRepositoryRoot matches.
         LC_ALL: "C",
+        // A failure rather than a wait for a password that nobody can type: git runs without a terminal.
+        GIT_TERMINAL_PROMPT: "0",
         // Pathspecs mean what the plugin writes, whatever the host's settings: these would make `:(literal)` miss or match other names.
         GIT_LITERAL_PATHSPECS: undefined,
         GIT_GLOB_PATHSPECS: undefined,
@@ -73,11 +85,28 @@ export function streamGit(
         GIT_ICASE_PATHSPECS: undefined,
       },
     })
+    // Stops git and the processes it started, such as hooks and transport helpers, which outlive a stop of git alone.
+    const stop = () => {
+      if (!isProcessGroupLeader || child.pid === undefined) {
+        child.kill()
+        return
+      }
+      try {
+        process.kill(-child.pid, "SIGTERM")
+      } catch {
+        // The group has already exited.
+      }
+    }
+    const onAbort = () => {
+      stop()
+      reject(signal?.reason)
+    }
+    signal?.addEventListener("abort", onAbort, { once: true })
     let isStopped = false
     child.stdout.on("data", (chunk: Buffer) => {
       if (isStopped || onOutput(chunk)) return
       isStopped = true
-      child.kill()
+      stop()
     })
     const stderr = createByteSink(maxStderrBytes)
     child.stderr.on("data", (chunk: Buffer) => stderr.write(chunk))
@@ -89,6 +118,7 @@ export function streamGit(
     child.stdin.end(input)
     child.on("error", reject)
     child.on("close", (code, killSignal) => {
+      signal?.removeEventListener("abort", onAbort)
       if (isStopped || (code !== null && okExitCodes.includes(code))) resolve()
       else if (code !== null) reject(new GitError(args, code, stderr.toBuffer().toString()))
       else reject(new Error(`git ${args.join(" ")} was stopped by ${killSignal}`))
@@ -122,6 +152,11 @@ export async function runGitBuffer(
 /** Runs git in `cwd` and returns its standard output, decoded as UTF-8. */
 export async function runGit(cwd: string, args: readonly string[], options: GitBufferOptions = {}) {
   return (await runGitBuffer(cwd, args, options)).toString("utf8")
+}
+
+/** Returns git's output as the frontend shows it: without the colors that tools such as lefthook print even into a pipe, which would show as text, and without surrounding blank lines. */
+export function toShownOutput(output: string) {
+  return stripVTControlCharacters(output).trim()
 }
 
 /** Returns the root of the repository that contains `cwd`, or null when `cwd` is not inside one; other git failures reject. */

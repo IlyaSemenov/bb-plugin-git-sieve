@@ -21,6 +21,10 @@
 
 - [Moving changes with single git commands](staging/single-git-commands.md): `git update-index` on the literal paths to stage and `git reset` to unstage, as a terminal would, rather than a locked copy of the index.
 
+## Sync
+
+- [Fetching, pulling, and pushing with plain git commands](sync/plain-git-commands.md): `git fetch`, `git pull`, and `git push` with no arguments, as in a terminal, rather than arguments or a stash of the plugin's own that make them succeed more often.
+
 ## UI
 
 - [Ordering the changes](ui/change-order.md): the lists' tree order, directories first, for the diffs too, rather than the order of `git status`.

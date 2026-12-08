@@ -7,6 +7,7 @@ import { hostContract } from "../contracts/host"
 import { commitIndex, readLastCommit } from "./commit"
 import { readDiffsOutcome, readStatusOutcome } from "./reads/outcomes"
 import { moveChanges } from "./stage"
+import { runSyncCommand } from "./sync"
 
 export default experimental_defineHostEntry({
   contract: hostContract,
@@ -17,5 +18,6 @@ export default experimental_defineHostEntry({
     lastCommit: ({ cwd }, { signal }) => readLastCommit(cwd, signal),
     commit: ({ cwd, message, amendOf }, { signal }) =>
       commitIndex(cwd, { message, amendOf }, signal),
+    sync: ({ cwd, command }, { signal }) => runSyncCommand(cwd, command, signal),
   },
 })

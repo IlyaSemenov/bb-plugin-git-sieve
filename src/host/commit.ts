@@ -1,8 +1,6 @@
 // Commits the index, as `git commit` in a terminal does, and reads the last commit for an amend.
 
-import { stripVTControlCharacters } from "node:util"
-
-import { findRepositoryRoot, GitError, runGit } from "./git"
+import { findRepositoryRoot, GitError, runGit, toShownOutput } from "./git"
 
 /** Reads the hash of the commit that HEAD names in the repository at `root`, or null before the first commit. */
 async function readHead(root: string, signal?: AbortSignal) {
@@ -71,8 +69,7 @@ export async function commitIndex(
     )
   } catch (error) {
     if (error instanceof GitError) {
-      // Without the colors that hooks such as lefthook print even into a pipe, which the panel would show as text.
-      const output = stripVTControlCharacters(error.stderr).trim()
+      const output = toShownOutput(error.stderr)
       return toFailure(output || `git commit failed with exit code ${error.exitCode}.`)
     }
     throw error

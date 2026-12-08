@@ -1,9 +1,9 @@
-// The commit of each review, kept outside the Sieve tab, so that a commit that finishes after its tab unmounted still reaches the tab that shows the review next, and its draft in the browser, so that it outlives a reload.
+// The commit of each review, kept in a keyed store, and its draft in the browser, so that it outlives a reload.
 
-import { useCallback, useSyncExternalStore } from "react"
 import type { z } from "zod"
 
 import type { serverContract } from "../../contracts/server"
+import { createKeyedStore, useKeyedState } from "../keyed-store"
 
 import { type CommitDraft, dropStaleAmend, emptyCommitDraft, type LastCommit } from "./draft"
 import { readStoredDraft, storeDraft } from "./draft-storage"
@@ -39,19 +39,16 @@ const initialCommitState: CommitState = {
   notice: null,
 }
 
-const commitStates = new Map<string, CommitState>()
-const listenersByKey = new Map<string, Set<() => void>>()
+const commitStore = createKeyedStore<CommitState>(reviewKey => ({
+  ...initialCommitState,
+  ...readStoredDraft(reviewKey),
+}))
 
 /** Returns the commit of the review at `reviewKey`, whose draft and dropped amend start as the browser stored them. */
-export function getCommitState(reviewKey: string) {
-  let state = commitStates.get(reviewKey)
-  if (state === undefined) {
-    // Kept on the first read, so that later reads return the same object, as `useSyncExternalStore` requires.
-    state = { ...initialCommitState, ...readStoredDraft(reviewKey) }
-    commitStates.set(reviewKey, state)
-  }
-  return state
-}
+export const getCommitState = commitStore.get
+
+/** Calls `listener` when the commit of the review at `reviewKey` changes, until the returned function stops it. */
+export const subscribeCommitState = commitStore.subscribe
 
 /** Applies the fields that `change` returns for the current commit of the review at `reviewKey`, and renders its tab when any differs; a user's change of the draft stores it. */
 export function updateCommitState(
@@ -67,40 +64,21 @@ function applyCommitState(
   change: (state: CommitState) => Partial<CommitState>,
   { isAutomatic }: { isAutomatic: boolean },
 ) {
-  const current = getCommitState(reviewKey)
-  const fields = change(current)
-  const keys = Object.keys(fields) as (keyof CommitState)[]
-  if (keys.every(key => fields[key] === current[key])) return
-  const next = { ...current, ...fields }
-  commitStates.set(reviewKey, next)
-  if (next.draft !== current.draft || next.isAmendDropped !== current.isAmendDropped) {
+  const previous = commitStore.update(reviewKey, change)
+  if (previous === null) return
+  const next = commitStore.get(reviewKey)
+  if (next.draft !== previous.draft || next.isAmendDropped !== previous.isAmendDropped) {
     storeDraft(
       reviewKey,
       { draft: next.draft, isAmendDropped: next.isAmendDropped },
       { isAutomatic },
     )
   }
-  for (const listener of listenersByKey.get(reviewKey) ?? []) listener()
-}
-
-/** Calls `listener` when the commit of the review at `reviewKey` changes, until the returned function stops it. */
-export function subscribeCommitState(reviewKey: string, listener: () => void) {
-  const listeners = listenersByKey.get(reviewKey) ?? new Set()
-  listenersByKey.set(reviewKey, listeners)
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-    if (listeners.size === 0) listenersByKey.delete(reviewKey)
-  }
 }
 
 /** Returns the commit of the review at `reviewKey`, and renders again when it changes. */
 export function useCommitState(reviewKey: string) {
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeCommitState(reviewKey, listener),
-    [reviewKey],
-  )
-  return useSyncExternalStore(subscribe, () => getCommitState(reviewKey))
+  return useKeyedState(commitStore, reviewKey)
 }
 
 /**
