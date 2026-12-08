@@ -70,6 +70,8 @@ export interface ParsedStatus {
   uncommittedSubmodules: string[]
   /** How the branch differs from its upstream, which only a status read with `--branch` reports; null without one. */
   upstream: Upstream
+  /** Whether HEAD is detached, which only a status read with `--branch` reports. */
+  isDetached: boolean
 }
 
 /** Returns `upstream` with what the header `record` says about it: `# branch.upstream <name>` names it, and `# branch.ab +<ahead> -<behind>`, which git prints after it only when the upstream branch exists, counts the commits. */
@@ -95,6 +97,7 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
     skipped: { unstaged: [], staged: [] },
     uncommittedSubmodules: [],
     upstream: null,
+    isDetached: false,
   }
   const add = (side: Side, change: Change | null, valid: boolean) => {
     if (change === null) return
@@ -106,7 +109,8 @@ export function parseStatus(records: readonly StatusRecord[]): ParsedStatus {
     if (record === "") continue
     switch (record[0]) {
       case "#":
-        status.upstream = readUpstreamHeader(status.upstream, record)
+        if (record === "# branch.head (detached)") status.isDetached = true
+        else status.upstream = readUpstreamHeader(status.upstream, record)
         break
       // Ignored files.
       case "!":

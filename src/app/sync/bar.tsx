@@ -66,11 +66,14 @@ function toCommitCount(command: SyncCommand, upstream: Upstream | undefined) {
 export function SyncBar({
   environmentId,
   upstream,
+  isDetached,
   remotes,
 }: {
   environmentId: string
   /** How the branch differs from its upstream, as the status last read it, or undefined until a status is read. */
   upstream: Upstream | undefined
+  /** Whether HEAD is detached, as the status last read it, or undefined until a status is read. */
+  isDetached: boolean | undefined
   /** The remotes of the repository, as the status last read them, or undefined until a status is read. */
   remotes: readonly string[] | undefined
 }) {
@@ -153,7 +156,11 @@ export function SyncBar({
       {confirming !== null && (
         <SyncConfirmDialog
           label={confirming.label}
-          description={upstream === undefined ? null : toUpstreamText(upstream)}
+          description={
+            upstream === undefined || isDetached === undefined
+              ? null
+              : toUpstreamText(upstream, isDetached)
+          }
           gitCommand={["git", ...toSyncArgs(confirming.request)].join(" ")}
           onConfirm={() => {
             // Another tab of the environment may have started a command while the dialog was open.
@@ -167,6 +174,7 @@ export function SyncBar({
           <SyncOptions
             request={confirming.request}
             upstream={upstream}
+            isDetached={isDetached}
             remotes={remotes}
             rememberedRemote={confirming.rememberedRemote}
             onChange={request => setConfirming({ ...confirming, request })}

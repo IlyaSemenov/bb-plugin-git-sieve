@@ -31,6 +31,8 @@ export const hostContract = defineRpcContract({
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
         upstream: upstreamSchema,
+        /** Whether HEAD is detached rather than on a branch. */
+        isDetached: z.boolean(),
         remotes: remotesSchema,
       }),
       notGitRepoSchema,

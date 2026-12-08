@@ -37,7 +37,7 @@ async function readWorkspacePrefix(cwd: string, signal?: AbortSignal) {
   return (await runGit(cwd, ["rev-parse", "--show-prefix"], { signal })).replace(/\n$/, "")
 }
 
-/** Reads the unstaged and staged changes of the repository that contains `cwd`, how its branch differs from its upstream, and its remotes. */
+/** Reads the unstaged and staged changes of the repository that contains `cwd`, how its branch differs from its upstream, whether its HEAD is detached, and its remotes. */
 export async function readStatusOutcome(cwd: string, signal?: AbortSignal) {
   const root = await findRepositoryRoot(cwd, signal)
   if (root === null) return { outcome: "not_git_repo" as const }
@@ -64,6 +64,7 @@ export async function readStatusOutcome(cwd: string, signal?: AbortSignal) {
     workspacePrefix,
     stagedCount,
     upstream: status.upstream,
+    isDetached: status.isDetached,
     remotes: await readRemotes(root, signal),
     ...changes,
   }

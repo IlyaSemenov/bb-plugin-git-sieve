@@ -32,5 +32,9 @@ test.each([
     "Your branch and 'origin/main' have diverged, and have 1 and 3 different commits each, respectively.",
   ],
 ])("describes %s as git status does", (_case, upstream, text) => {
-  expect(toUpstreamText(upstream)).toBe(text)
+  expect(toUpstreamText(upstream, false)).toBe(text)
+})
+
+test("describes a detached HEAD as git status does", () => {
+  expect(toUpstreamText(null, true)).toBe("Not currently on any branch.")
 })

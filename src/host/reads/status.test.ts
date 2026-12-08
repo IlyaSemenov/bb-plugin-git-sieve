@@ -28,6 +28,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -47,6 +48,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -60,6 +62,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -73,6 +76,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -83,6 +87,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -95,6 +100,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -114,6 +120,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: ["untracked\uFFFD", "conflicted\uFFFD"], staged: ["staged\uFFFD"] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -129,6 +136,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: ["new.ts"] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -155,6 +163,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 
@@ -179,6 +188,12 @@ describe("parseStatus", () => {
     ).toMatchObject({ upstream: { name: "origin/gone", counts: null } })
   })
 
+  test("reads a detached HEAD, which has no upstream", () => {
+    expect(
+      parse("# branch.oid 1111111111111111111111111111111111111111", "# branch.head (detached)"),
+    ).toMatchObject({ upstream: null, isDetached: true })
+  })
+
   test("reads empty output as no changes", () => {
     expect(parse()).toEqual({
       unstaged: [],
@@ -186,6 +201,7 @@ describe("parseStatus", () => {
       skipped: { unstaged: [], staged: [] },
       uncommittedSubmodules: [],
       upstream: null,
+      isDetached: false,
     })
   })
 

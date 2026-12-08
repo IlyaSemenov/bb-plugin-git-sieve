@@ -1,4 +1,4 @@
-// How the branch stands against its upstream, in the words of `git status`.
+// How the branch stands against its upstream, or that HEAD is on no branch, in the words of `git status`.
 
 import type { Upstream } from "../../contracts/sync"
 
@@ -7,8 +7,9 @@ function formatCommitCount(count: number) {
   return `${count} commit${count === 1 ? "" : "s"}`
 }
 
-/** Returns what `git status` says about how the branch stands against `upstream`, such as "Your branch is behind 'origin/main' by 2 commits, and can be fast-forwarded.", or that the branch has no upstream. */
-export function toUpstreamText(upstream: Upstream) {
+/** Returns what `git status` says about how the branch stands against `upstream`, such as "Your branch is behind 'origin/main' by 2 commits, and can be fast-forwarded.", that the branch has no upstream, or, when `isDetached`, that HEAD is on no branch. */
+export function toUpstreamText(upstream: Upstream, isDetached: boolean) {
+  if (isDetached) return "Not currently on any branch."
   if (upstream === null) return "Your branch has no upstream branch."
   const { name, counts } = upstream
   if (counts === null) return `Your branch is based on '${name}', but the upstream is gone.`

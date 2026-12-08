@@ -33,6 +33,7 @@ function toDefaultRemote(remotes: readonly string[]) {
 export function SyncOptions({
   request,
   upstream,
+  isDetached,
   remotes,
   rememberedRemote,
   onChange,
@@ -40,6 +41,8 @@ export function SyncOptions({
   request: SyncRequest
   /** The upstream of the branch, or undefined until a status is read. */
   upstream: Upstream | undefined
+  /** Whether HEAD is detached, where git refuses to set an upstream, or undefined until a status is read. */
+  isDetached: boolean | undefined
   /** The remotes of the repository, or undefined until a status is read. */
   remotes: readonly string[] | undefined
   /** The remote of the last Push that the dialog confirmed with Set upstream in the environment, which Set upstream preselects while the repository lists it, or null. */
@@ -73,7 +76,8 @@ export function SyncOptions({
     request.upstreamRemote ?? (isPickedListed ? pickedRemote : toDefaultRemote(remotes ?? []))
   // Stays shown while chosen, even if the branch got an upstream meanwhile, so that the command line never holds an option that the dialog hides.
   const offersUpstream =
-    remote !== undefined && (request.upstreamRemote !== null || upstream === null)
+    remote !== undefined &&
+    (request.upstreamRemote !== null || (upstream === null && isDetached === false))
   return (
     <>
       {offersUpstream && (

@@ -17,7 +17,7 @@ Set upstream preselects the remembered remote while the repository lists it, or 
 Force with lease and Set upstream start unchecked each time, so that Push adds `--force-with-lease` only when the user checks it again.
 A dialog closed without confirming its command remembers nothing, and a command that git then refuses keeps what the dialog confirmed.
 
-The status read lists the remotes of the repository beside the upstream, so that the dialog offers them as it opens.
+The status read lists the remotes of the repository beside the upstream, and says whether HEAD is detached, so that the dialog offers Set upstream with the remotes as it opens, and not on a detached HEAD, where git refuses it.
 
 The host runs the command in the repository's root and passes on git's output when it fails.
 The repository's configuration decides what the command does, such as `pull.rebase`, `rebase.autoStash`, `push.default`, and `push.autoSetupRemote`, and git refuses what it refuses in a terminal, such as a pull with rebase on a dirty working tree, or a pull of diverged branches when nothing says how to reconcile them.

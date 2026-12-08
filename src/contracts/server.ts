@@ -38,6 +38,8 @@ export const serverContract = defineRpcContract({
         workspacePrefix: workspacePrefixSchema,
         stagedCount: stagedCountSchema,
         upstream: upstreamSchema,
+        /** Whether HEAD is detached rather than on a branch. */
+        isDetached: z.boolean(),
         remotes: remotesSchema,
       }),
       notApplicableSchema,
