@@ -30,16 +30,20 @@ Press the shortcut again to move the focus to the lists, or to the commit panel 
 The tab appears in every thread whose workspace is a Git repository.
 To use another shortcut, rebind "Git Sieve: toggle" in Settings → Keyboard.
 
-The tab has these parts:
+With the lists above the diff, the tab has these parts:
 
 - **Sync bar**, top: buttons that [fetch, pull, and push](#fetch-pull-and-push); Pull shows how many commits the branch is behind its upstream, and Push how many it is ahead, as Git last saw the upstream: Fetch updates it.
 - **Unstaged**, below the sync bar on the left: the changes in the working tree, including untracked files.
 - **Staged**, beside it on the right: the changes in the index.
   Drag the border between the lists to resize them, or double-click it to split them evenly.
 - **Bar** between the lists and the diff: drag it to resize them, or double-click it to restore their sizes.
-  Its buttons on the left toggle line wrapping, the side-by-side view, and line numbers of the diff, and make the diff's text smaller or larger.
+  Its buttons on the left toggle line wrapping, the side-by-side view, and line numbers of the diff, put the lists beside the diff, and make the diff's text smaller or larger.
   Its Commit… button on the right, under the Staged list, opens the [commit panel](#commit).
 - **Diff**, bottom: the changes of the highlighted files and directories, each file under its path; click the path to copy it, or the Open icon beside it to open the file in a tab.
+
+In a wide tab, such as bb's side panel in full screen, Unstaged stacks above Staged on the left, and the bar and the diff take the rest of the width.
+Drag the border between the lists and the diff to resize them, or double-click it to restore their sizes.
+bb's full-screen panel has no shortcut by default: bind one in Settings → Keyboard, such as <kbd>⌥F</kbd> (<kbd>Alt+F</kbd> on Windows and Linux).
 
 Git Sieve remembers the sizes and the diff view in this browser or app, for all threads.
 
@@ -68,13 +72,14 @@ A directory in the selection selects everything in it.
 - <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux) opens the [commit panel](#commit).
 - <kbd>W</kbd>, <kbd>U</kbd>, and <kbd>L</kbd> toggle line wrapping, the side-by-side view, and line numbers of the diff.
 - <kbd>-</kbd> and <kbd>=</kbd> make the diff's text smaller and larger, and <kbd>0</kbd> restores its size.
+- <kbd>F</kbd> switches between the lists above the diff and the lists beside it, until the tab turns from narrow to wide or back, such as when bb's panel enters or leaves full screen.
 - <kbd>Esc</kbd> moves the focus to the thread's message box.
 - <kbd>Space</kbd> and <kbd>Page Down</kbd> scroll the diff down by a page, <kbd>Shift+Space</kbd> and <kbd>Page Up</kbd> up.
 
 ## Commit
 
 Press <kbd>⌘Enter</kbd> in a list, or click Commit… on the bar, to commit the staged changes: the Unstaged list stays out of the commit.
-The commit panel takes the place of the diff, below the lists.
+The commit panel takes the place of the diff.
 
 - Write the subject and press <kbd>Enter</kbd> to commit, or press <kbd>Tab</kbd> to write a description too and commit with <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux).
 - Turn on **Amend last commit**, which shows once the repository has a commit, to replace the last commit with the staged changes and the message; with an empty message, it fills in the last commit's message, so you can amend the message alone with nothing staged.

@@ -1,7 +1,7 @@
-// The bar between the lists and the diff: a handle that resizes them, with the toggles of the diff view and, under the Staged list, the commit button.
+// The bar of the diff: the toggles of its view and of the layout, and the commit button.
 
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app"
-import type { PointerEvent, ReactNode, RefObject } from "react"
+import type { MouseEvent, PointerEvent, ReactNode, RefObject } from "react"
 
 import {
   defaultListsShare,
@@ -19,6 +19,7 @@ import {
 import { commitKey, toShortcutTitle } from "../shortcuts"
 import { WithTooltip } from "../with-tooltip"
 
+import { type Layout, layoutKey, toTallRows } from "./layout"
 import { startShareDrag } from "./share-drag"
 
 /** A glyph of numbered lines for the line numbers toggle, which bb's icons lack. */
@@ -36,6 +37,25 @@ const lineNumbersGlyph = (
     <path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
   </svg>
 )
+
+/** A glyph of two stacked panes left of a tall one, for the toggle of the wide layout. */
+const wideLayoutGlyph = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="size-3.5"
+    aria-hidden
+  >
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M9 3v18M3 12h6" />
+  </svg>
+)
+
+const wideLayoutLabel = "Lists beside the diff"
 
 /** The toggles of the diff view, with their icons. */
 const toggles: readonly { option: DiffViewOption; icon: ReactNode; label: string }[] = [
@@ -58,11 +78,6 @@ const zooms: readonly { zoom: Exclude<DiffZoom, "reset">; icon: string; label: s
   { zoom: "larger", icon: "Plus", label: "Larger text" },
 ]
 
-/** Grid rows that give the lists `listsShare` of the height remaining after the bar. */
-export function toGridRows(listsShare: number) {
-  return `minmax(0, ${listsShare}fr) auto minmax(0, ${1 - listsShare}fr)`
-}
-
 /** Whether `target` lies in a button of the bar, which a drag or a double click there leaves to the button. */
 function isInButton(target: EventTarget) {
   return target instanceof Element && target.closest("button") !== null
@@ -83,20 +98,25 @@ interface CommitAction {
 }
 
 /**
- * The bar between the lists and the diff of `containerRef`, whose rows it resizes.
+ * The bar of the diff, which in the `layout` of `containerRef` lies between the lists and the diff when tall, or above the diff when wide.
  *
- * A drag of the bar outside its buttons sets the share of the lists, and a double click restores the default.
+ * In the tall layout, a drag of the bar outside its buttons sets the share of the lists, and a double click restores the default.
  */
 export function SieveBar({
+  layout,
+  onToggleLayout,
   containerRef,
   preferences,
   commit,
 }: {
-  /** The grid of the lists, the bar, and the diff, whose height the share divides. */
+  layout: Layout
+  onToggleLayout(): void
+  /** The grid of the lists, the bar, and the diff, whose height the share divides in the tall layout. */
   containerRef: RefObject<HTMLElement | null>
   preferences: Preferences
   commit: CommitAction
 }) {
+  const isHandle = layout === "tall"
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const container = containerRef.current
     if (container === null || isInButton(event.target)) return
@@ -108,7 +128,7 @@ export function SieveBar({
       boundary: bar.getBoundingClientRect().top - container.getBoundingClientRect().top,
       readShare: () => getPreferences().listsShare,
       onMove: share => {
-        container.style.gridTemplateRows = toGridRows(share)
+        container.style.gridTemplateRows = toTallRows(share)
       },
       onEnd: listsShare => updatePreferences({ listsShare }),
     })
@@ -116,14 +136,18 @@ export function SieveBar({
 
   return (
     <div
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label="Resize the lists and the diff"
-      onPointerDown={onPointerDown}
-      onDoubleClick={event => {
-        if (!isInButton(event.target)) updatePreferences({ listsShare: defaultListsShare })
-      }}
-      className="col-span-2 flex cursor-row-resize touch-none items-center gap-1 border-y border-border bg-surface-raised px-3 py-[3px] select-none"
+      {...(isHandle && {
+        role: "separator",
+        "aria-orientation": "horizontal",
+        "aria-label": "Resize the lists and the diff",
+        onPointerDown,
+        onDoubleClick: (event: MouseEvent<HTMLDivElement>) => {
+          if (!isInButton(event.target)) updatePreferences({ listsShare: defaultListsShare })
+        },
+      })}
+      className={`flex items-center gap-1 border-border bg-surface-raised px-3 py-[3px] select-none ${
+        isHandle ? "col-span-2 cursor-row-resize touch-none border-y" : "border-b"
+      }`}
     >
       {commit.title !== null ? (
         // As tall as the buttons, so that the lists do not move when the panel opens.
@@ -151,6 +175,22 @@ export function SieveBar({
               </button>
             </WithTooltip>
           ))}
+          <span className="w-2" />
+          <WithTooltip text={toShortcutTitle(wideLayoutLabel, layoutKey.toUpperCase())}>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={wideLayoutLabel}
+              aria-pressed={!isHandle}
+              onMouseDown={event => event.preventDefault()}
+              onClick={onToggleLayout}
+              className={`flex size-5 cursor-pointer items-center justify-center rounded hover:bg-state-hover ${
+                isHandle ? "text-muted-foreground" : "bg-state-hover text-foreground"
+              }`}
+            >
+              {wideLayoutGlyph}
+            </button>
+          </WithTooltip>
           <span className="w-2" />
           {zooms.map(({ zoom, icon, label }) => (
             <WithTooltip key={zoom} text={toShortcutTitle(label, diffZoomKeys[zoom][0] ?? "")}>

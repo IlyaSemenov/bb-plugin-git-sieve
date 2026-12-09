@@ -15,6 +15,9 @@ export const defaultListsShare = 0.4
 /** The share of the Unstaged list that a double click on the handle between the lists restores. */
 export const defaultUnstagedShare = 0.5
 
+/** The share of the lists in the width of the wide layout that a double click on the handle between them and the diff restores. */
+export const defaultWideListsShare = 0.3
+
 /** The bounds of the font size of the diff, in pixels. */
 export const diffFontSizeBounds = { min: 10, max: 18 } as const
 
@@ -32,10 +35,12 @@ const preferencesSchema = z.object({
   /** Whether the diff shows its sides side by side rather than inline. */
   split: z.boolean().catch(false),
   lineNumbers: z.boolean().catch(true),
-  /** The share of the lists in the height of the lists and the diff. */
+  /** The share of the lists in the height that the tall layout leaves after the bar. */
   listsShare: toShareSchema(defaultListsShare),
-  /** The share of the Unstaged list in the width of the lists. */
+  /** The share of the Unstaged list among the lists: of their width in the tall layout, of their height in the wide one. */
   unstagedShare: toShareSchema(defaultUnstagedShare),
+  /** The share of the lists in the width of the wide layout. */
+  wideListsShare: toShareSchema(defaultWideListsShare),
   /** The font size of the diff, in pixels. */
   diffFontSize: z
     .number()

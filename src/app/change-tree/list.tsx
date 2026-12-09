@@ -14,6 +14,7 @@ import {
 import { diffViewKeys, type DiffViewOption, type DiffZoom, diffZoomKeys } from "../preferences"
 import { isApple } from "../shortcuts"
 import { sieveListProps } from "../sieve/focus"
+import { layoutKey } from "../sieve/layout"
 
 import { isSelectAllPress, toListEnterAction, toRowClickAction } from "./keys"
 import { rowHeight, TreeRowView } from "./row"
@@ -88,6 +89,8 @@ interface ChangeListProps {
   onToggleView(option: DiffViewOption): void
   /** Called on -, =, and 0, which make the diff's text smaller, larger, or of the default size. */
   onZoomDiff(zoom: DiffZoom): void
+  /** Called on F, which switches between the lists above the diff and the lists beside it. */
+  onToggleLayout(): void
   /** The focusable tree element, which the tab focuses. */
   listRef: RefObject<HTMLDivElement | null>
 }
@@ -111,6 +114,7 @@ export function ChangeList({
   onCopy,
   onToggleView,
   onZoomDiff,
+  onToggleLayout,
   onCommit,
   listRef,
 }: ChangeListProps) {
@@ -191,6 +195,11 @@ export function ChangeList({
     if (viewOption !== undefined) {
       event.preventDefault()
       if (!event.repeat) onToggleView(viewOption)
+      return
+    }
+    if (experimental_matchesShortcutKey(event, layoutKey)) {
+      event.preventDefault()
+      if (!event.repeat) onToggleLayout()
       return
     }
     const zoom = zoomsByKey[event.key]

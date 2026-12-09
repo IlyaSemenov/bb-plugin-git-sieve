@@ -31,12 +31,30 @@ import { useCopyPath } from "../copy-path"
 import { DiffPane } from "../diff-pane"
 import { useNoticeExpiry } from "../notice"
 import { useFileOpener } from "../open-file"
-import { toggleDiffView, usePreferences, zoomDiff } from "../preferences"
+import {
+  defaultUnstagedShare,
+  defaultWideListsShare,
+  toggleDiffView,
+  usePreferences,
+  zoomDiff,
+} from "../preferences"
 import { SyncBar } from "../sync/bar"
 
-import { SieveBar, toGridRows } from "./bar"
+import { SieveBar } from "./bar"
 import { focusElement, toSieveRootProps, useSieveFocusTarget } from "./focus"
-import { ListsSplitter, toGridColumns } from "./lists-splitter"
+import {
+  chooseOtherLayout,
+  type ChosenLayout,
+  keepChosenLayout,
+  type Layout,
+  resolveLayout,
+  toTallColumns,
+  toTallRows,
+  toWideColumns,
+  toWideListsRows,
+  useFittingLayout,
+} from "./layout"
+import { Splitter } from "./splitter"
 
 /** The id bb derives for this plugin from its package name. */
 const pluginId = "git-sieve"
@@ -80,6 +98,7 @@ export function SieveTab({ threadId, environment }: ExperimentalThreadTabProps) 
     [],
   )
   useSieveFocusTarget(threadId, isVisible, focus)
+  const fittingLayout = useFittingLayout(rootRef)
   useEffect(() => {
     if (!isVisible) return
     const frame = requestAnimationFrame(() => focus())
@@ -100,6 +119,7 @@ export function SieveTab({ threadId, environment }: ExperimentalThreadTabProps) 
           key={toReviewKey(threadId, environment.id)}
           reviewKey={toReviewKey(threadId, environment.id)}
           environmentId={environment.id}
+          fittingLayout={fittingLayout}
           focusListRef={focusListRef}
           onEscape={() => composer.focus()}
         />
@@ -117,6 +137,7 @@ const initialStates: Record<Side, TreeState> = {
 interface Review {
   activeSide: Side
   states: Record<Side, TreeState>
+  chosenLayout: ChosenLayout | null
 }
 
 /** The key of the review of `environmentId` in `threadId`: each thread keeps its own, even in a shared environment. */
@@ -130,16 +151,19 @@ const reviews = new Map<string, Review>()
 /** The fraction of the diff pane's height that Space and Page Down scroll, keeping a few lines of context. */
 const diffPageFraction = 0.9
 
-/** The Unstaged and Staged lists side by side, with the diff of the active list's selection below them. */
+/** The Unstaged and Staged lists with the diff of the active list's selection, below them in the tall layout or beside them in the wide one. */
 function Sieve({
   reviewKey,
   environmentId,
+  fittingLayout,
   focusListRef,
   onEscape,
 }: {
   /** The key of the review in `reviews`, from {@link toReviewKey}. */
   reviewKey: string
   environmentId: string
+  /** The layout that fits the tab's shape, or null until the tab is measured. */
+  fittingLayout: Layout | null
   /** Set to a function that focuses the active list, or the commit panel while it is open, and returns whether it took the focus. */
   focusListRef: RefObject<(() => boolean) | null>
   /** Called on Esc in a list. */
@@ -158,9 +182,18 @@ function Sieve({
     () => reviews.get(reviewKey)?.activeSide ?? "unstaged",
   )
   const [states, setStates] = useState(() => reviews.get(reviewKey)?.states ?? initialStates)
+  const [chosenLayout, setChosenLayout] = useState(
+    () => reviews.get(reviewKey)?.chosenLayout ?? null,
+  )
   useEffect(() => {
-    reviews.set(reviewKey, { activeSide, states })
-  }, [reviewKey, activeSide, states])
+    reviews.set(reviewKey, { activeSide, states, chosenLayout })
+  }, [reviewKey, activeSide, states, chosenLayout])
+  // Forgets the choice once another layout fits, so that it does not return with the earlier shape.
+  useEffect(() => {
+    setChosenLayout(current => keepChosenLayout(current, fittingLayout))
+  }, [fittingLayout])
+  const layout = resolveLayout(fittingLayout, chosenLayout)
+  const isWide = layout === "wide"
   const lastCommit = experimental_useRpcQuery({
     contract: serverContract,
     method: "lastCommit",
@@ -187,6 +220,7 @@ function Sieve({
   const listRefs = { unstaged: unstagedRef, staged: stagedRef }
   const diffRef = useRef<HTMLDivElement>(null)
   const layoutRef = useRef<HTMLDivElement>(null)
+  const listsRef = useRef<HTMLDivElement>(null)
   const preferences = usePreferences()
 
   const changes = status.data?.outcome === "available" ? status.data : null
@@ -249,6 +283,7 @@ function Sieve({
   const placeholder =
     changes !== null ? "No changes" : status.error === null ? "Loading…" : "Not available"
 
+  const toggleLayout = () => setChosenLayout(current => chooseOtherLayout(fittingLayout, current))
   const stagedCount = changes === null ? null : changes.stagedCount
   // Opens even with nothing staged, to amend the last commit's message.
   const canOpenCommit = stagedCount !== null && (stagedCount > 0 || last !== null)
@@ -306,6 +341,7 @@ function Sieve({
       onMoveAll={() => moveChanges(side, "all")}
       onToggleView={toggleDiffView}
       onZoomDiff={zoomDiff}
+      onToggleLayout={toggleLayout}
       onCommit={openCommit}
       onScrollDiff={direction => {
         const pane = diffRef.current
@@ -324,85 +360,128 @@ function Sieve({
         remotes={changes?.remotes}
         pushTarget={changes?.pushTarget}
       />
+      {/* The lists and the diff stay mounted in both layouts, so that switching keeps the focus, and the scroll where the new size allows it: in the tall one, the wrappers of the lists and of the diff are `contents`, which leaves their children to the outer grid. */}
       <div
         ref={layoutRef}
         className="grid min-h-0 flex-1"
-        style={{
-          gridTemplateRows: toGridRows(preferences.listsShare),
-          gridTemplateColumns: toGridColumns(preferences.unstagedShare),
-        }}
-      >
-        <div className="relative flex min-h-0 min-w-0 flex-col border-r border-border">
-          {renderList("unstaged", "Unstaged")}
-          <ListsSplitter containerRef={layoutRef} />
-        </div>
-        <div className="flex min-h-0 min-w-0 flex-col">{renderList("staged", "Staged")}</div>
-        <SieveBar
-          containerRef={layoutRef}
-          preferences={preferences}
-          commit={{
-            title: isCommitOpen ? toCommitTitle(commitState.draft, stagedCount) : null,
-            isEnabled: canOpenCommit,
-            isClosable: !commitState.isCommitting,
-            notice: notice?.text ?? null,
-            onOpen: openCommit,
-            onClose: closeCommit,
-          }}
-        />
-        {/* The commit panel takes the place of the diff, below the lists that show what it commits. */}
-        <div ref={diffRef} className="col-span-2 min-h-0 overflow-auto">
-          {isCommitOpen ? (
-            <CommitPanel
-              draft={commitState.draft}
-              onDraftChange={changeCommitDraft}
-              stagedCount={stagedCount}
-              last={last}
-              isCommitting={commitState.isCommitting}
-              error={commitState.error}
-              isAmendDropped={commitState.isAmendDropped}
-              onCommit={() =>
-                void runCommit(reviewKey, draft =>
-                  commit.mutate({
-                    environmentId,
-                    message: toDraftMessage(draft),
-                    amendOf: draft.amendOf,
-                  }),
-                )
+        style={
+          isWide
+            ? {
+                gridTemplateRows: "minmax(0, 1fr)",
+                gridTemplateColumns: toWideColumns(preferences.wideListsShare),
               }
-              onClose={closeCommit}
+            : {
+                gridTemplateRows: toTallRows(preferences.listsShare),
+                gridTemplateColumns: toTallColumns(preferences.unstagedShare),
+              }
+        }
+      >
+        <div
+          ref={listsRef}
+          className={isWide ? "relative grid min-h-0 min-w-0 border-r border-border" : "contents"}
+          style={isWide ? { gridTemplateRows: toWideListsRows(preferences.unstagedShare) } : {}}
+        >
+          <div
+            className={`relative flex min-h-0 min-w-0 flex-col border-border ${isWide ? "border-b" : "border-r"}`}
+          >
+            {renderList("unstaged", "Unstaged")}
+            {/* Keyed by the layout, as the bar is, so that a drag in progress ends when the layout switches: the removed handle gets no more pointer events. */}
+            <Splitter
+              key={layout}
+              containerRef={isWide ? listsRef : layoutRef}
+              axis={isWide ? "y" : "x"}
+              label="Resize the Unstaged and Staged lists"
+              preference="unstagedShare"
+              defaultShare={defaultUnstagedShare}
+              isSnapping
+              toTracks={isWide ? toWideListsRows : toTallColumns}
             />
-          ) : changes === null ? (
-            status.error === null ? (
-              <p className="p-3 text-xs text-muted-foreground">Loading…</p>
-            ) : (
-              <p className="p-3 text-xs text-destructive">{status.error.message}</p>
-            )
-          ) : (
-            <>
-              {status.error !== null && (
-                <p className="px-3 pt-3 text-xs text-destructive">
-                  Could not refresh the changes: {status.error.message}
-                </p>
-              )}
-              {changes.truncated && (
-                <p className="px-3 pt-3 text-xs text-muted-foreground">
-                  Some changes may not be listed.
-                </p>
-              )}
-              <DiffPane
-                environmentId={environmentId}
-                side={activeSide}
-                paths={toSelectedPaths(rows[activeSide], states[activeSide])}
-                enabled={isVisible}
-                view={preferences}
-                headers={{
-                  opener,
-                  copiedPaths: copyPath.copiedPaths,
-                  onCopy: copyPath.copy,
-                }}
-              />
-            </>
+          </div>
+          <div className="flex min-h-0 min-w-0 flex-col">{renderList("staged", "Staged")}</div>
+          {isWide && (
+            <Splitter
+              containerRef={layoutRef}
+              axis="x"
+              label="Resize the lists and the diff"
+              preference="wideListsShare"
+              defaultShare={defaultWideListsShare}
+              toTracks={toWideColumns}
+            />
           )}
+        </div>
+        <div className={isWide ? "flex min-h-0 min-w-0 flex-col" : "contents"}>
+          <SieveBar
+            key={layout}
+            layout={layout}
+            onToggleLayout={toggleLayout}
+            containerRef={layoutRef}
+            preferences={preferences}
+            commit={{
+              title: isCommitOpen ? toCommitTitle(commitState.draft, stagedCount) : null,
+              isEnabled: canOpenCommit,
+              isClosable: !commitState.isCommitting,
+              notice: notice?.text ?? null,
+              onOpen: openCommit,
+              onClose: closeCommit,
+            }}
+          />
+          <div
+            ref={diffRef}
+            className={`min-h-0 overflow-auto ${isWide ? "flex-1" : "col-span-2"}`}
+          >
+            {isCommitOpen ? (
+              <CommitPanel
+                draft={commitState.draft}
+                onDraftChange={changeCommitDraft}
+                stagedCount={stagedCount}
+                last={last}
+                isCommitting={commitState.isCommitting}
+                error={commitState.error}
+                isAmendDropped={commitState.isAmendDropped}
+                onCommit={() =>
+                  void runCommit(reviewKey, draft =>
+                    commit.mutate({
+                      environmentId,
+                      message: toDraftMessage(draft),
+                      amendOf: draft.amendOf,
+                    }),
+                  )
+                }
+                onClose={closeCommit}
+              />
+            ) : changes === null ? (
+              status.error === null ? (
+                <p className="p-3 text-xs text-muted-foreground">Loading…</p>
+              ) : (
+                <p className="p-3 text-xs text-destructive">{status.error.message}</p>
+              )
+            ) : (
+              <>
+                {status.error !== null && (
+                  <p className="px-3 pt-3 text-xs text-destructive">
+                    Could not refresh the changes: {status.error.message}
+                  </p>
+                )}
+                {changes.truncated && (
+                  <p className="px-3 pt-3 text-xs text-muted-foreground">
+                    Some changes may not be listed.
+                  </p>
+                )}
+                <DiffPane
+                  environmentId={environmentId}
+                  side={activeSide}
+                  paths={toSelectedPaths(rows[activeSide], states[activeSide])}
+                  enabled={isVisible}
+                  view={preferences}
+                  headers={{
+                    opener,
+                    copiedPaths: copyPath.copiedPaths,
+                    onCopy: copyPath.copy,
+                  }}
+                />
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

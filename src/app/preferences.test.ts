@@ -5,6 +5,7 @@ import {
   defaultDiffFontSize,
   defaultListsShare,
   defaultUnstagedShare,
+  defaultWideListsShare,
   parsePreferences,
   shareBounds,
   toZoomedFontSize,
@@ -16,6 +17,7 @@ const defaults = {
   lineNumbers: true,
   listsShare: defaultListsShare,
   unstagedShare: defaultUnstagedShare,
+  wideListsShare: defaultWideListsShare,
   diffFontSize: defaultDiffFontSize,
 }
 
@@ -35,6 +37,7 @@ describe("parsePreferences", () => {
       lineNumbers: false,
       listsShare: 0.6,
       unstagedShare: 0.3,
+      wideListsShare: 0.4,
       diffFontSize: 15,
     }
     expect(parsePreferences(readFrom(stored))).toEqual(stored)
@@ -50,6 +53,7 @@ describe("parsePreferences", () => {
             lineNumbers: "{",
             listsShare: "2",
             unstagedShare: "0.1",
+            wideListsShare: "0.9",
             diffFontSize: "12.5",
           })[name],
       ),

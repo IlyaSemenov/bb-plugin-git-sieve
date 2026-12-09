@@ -29,6 +29,7 @@
 
 - [Ordering the changes](ui/change-order.md): the lists' tree order, directories first, for the diffs too, rather than the order of `git status`.
 - [Sizing the diff's text](ui/diff-font-size.md): bb's diff renderer's own CSS custom properties, which the SDK does not offer, rather than no zoom or a zoom of the whole pane.
+- [Laying out a wide tab](ui/wide-layout.md): the lists beside the diff when the tab is wide, such as bb's full-screen panel, with <kbd>F</kbd> to switch, rather than a full-screen overlay of the plugin's own.
 - [Showing bb's tooltips](ui/bb-tooltips.md): bb's tooltip component, vendored from its plugin registry, rather than the browser's `title` tooltips or a tooltip of the plugin's own.
 
 ## Writing a decision
