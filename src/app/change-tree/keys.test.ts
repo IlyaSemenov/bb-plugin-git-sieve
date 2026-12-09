@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest"
 
 import {
+  isCommandKeyPress,
   isPlainClick,
-  isSelectAllPress,
   type ListKeyPress,
   type RowClick,
   toListEnterAction,
@@ -38,7 +38,7 @@ describe("toListEnterAction", () => {
   })
 })
 
-describe("isSelectAllPress", () => {
+describe("isCommandKeyPress", () => {
   test.each([
     ["⌘A on Apple's systems", press({ key: "a", code: "KeyA", metaKey: true }), true, true],
     ["Ctrl+A elsewhere", press({ key: "a", code: "KeyA", ctrlKey: true }), false, true],
@@ -51,8 +51,9 @@ describe("isSelectAllPress", () => {
     ["⌘Shift+A", press({ key: "A", code: "KeyA", metaKey: true, shiftKey: true }), true, false],
     ["⌘Alt+A", press({ key: "a", code: "KeyA", metaKey: true, altKey: true }), true, false],
     ["⌘Enter", press({ metaKey: true }), true, false],
-  ])("%s", (_, keyPress, isApple, isSelectAll) => {
-    expect(isSelectAllPress(keyPress, isApple)).toBe(isSelectAll)
+    ["⌘C for C", press({ key: "c", code: "KeyC", metaKey: true }), true, false],
+  ])("%s", (_, keyPress, isApple, isCommandA) => {
+    expect(isCommandKeyPress(keyPress, "a", isApple)).toBe(isCommandA)
   })
 })
 

@@ -2,7 +2,7 @@
 
 import { experimental_matchesShortcutKey } from "@get-bb/plugin-sdk/app"
 
-/** A key press in a list, as far as Enter and ⌘A go. */
+/** A key press in a list, as far as Enter and ⌘ shortcuts go. */
 export interface ListKeyPress {
   key: string
   code: string
@@ -21,8 +21,8 @@ export function toListEnterAction(press: ListKeyPress): ListEnterAction | null {
   return press.shiftKey ? "moveAll" : "move"
 }
 
-/** Whether `press` selects every entry of a list: ⌘A on Apple's systems, or Ctrl+A elsewhere, with the A found by its position on a non-Latin layout, as bb finds its own shortcuts. */
-export function isSelectAllPress(press: ListKeyPress, isApple: boolean) {
+/** Whether `press` is `key` with ⌘ on Apple's systems, or with Ctrl elsewhere, such as ⌘A, with the letter found by its position on a non-Latin layout, as bb finds its own shortcuts. */
+export function isCommandKeyPress(press: ListKeyPress, key: string, isApple: boolean) {
   const commandKey = isApple ? press.metaKey : press.ctrlKey
   const otherKey = isApple ? press.ctrlKey : press.metaKey
   return (
@@ -30,7 +30,7 @@ export function isSelectAllPress(press: ListKeyPress, isApple: boolean) {
     !otherKey &&
     !press.altKey &&
     !press.shiftKey &&
-    experimental_matchesShortcutKey(press, "a")
+    experimental_matchesShortcutKey(press, key)
   )
 }
 

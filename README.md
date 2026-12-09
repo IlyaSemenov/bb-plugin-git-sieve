@@ -70,7 +70,7 @@ In a list:
   Unstaging a deleted file that a directory replaced also unstages that directory's staged files, as `git reset` does.
 - <kbd>Shift+Enter</kbd> in a list with entries does the same for all changes on its side, including any that appeared after the list last updated.
 - With one file alone selected, <kbd>O</kbd> opens it in a tab as it is in the working tree, not as staged.
-- <kbd>C</kbd> copies the paths of the highlighted files, one per line.
+- <kbd>⌘C</kbd> (<kbd>Ctrl+C</kbd> on Windows and Linux) copies the paths of the highlighted files, one per line.
 - <kbd>Esc</kbd> moves the focus to the thread's message box.
 
 These keys also work outside the lists, such as after a click in the diff, but not while you type a commit message:

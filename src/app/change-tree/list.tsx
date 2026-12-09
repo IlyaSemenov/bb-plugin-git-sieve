@@ -14,7 +14,7 @@ import {
 import { isApple } from "../shortcuts"
 import { sieveListProps } from "../sieve/focus"
 
-import { isSelectAllPress, toListEnterAction, toRowClickAction } from "./keys"
+import { isCommandKeyPress, toListEnterAction, toRowClickAction } from "./keys"
 import { rowHeight, TreeRowView } from "./row"
 import {
   extendSelection,
@@ -69,7 +69,7 @@ interface ChangeListProps {
   onMoveAll(): void
   /** Called on O with the selected row, while it alone is selected, to open its file. */
   onOpen(row: TreeRow): void
-  /** Called on C with the paths of the selected files, to copy them. */
+  /** Called on ⌘C or Ctrl+C with the paths of the selected files, to copy them. */
   onCopy(paths: readonly string[]): void
   /** The focusable tree element, which the tab focuses. */
   listRef: RefObject<HTMLDivElement | null>
@@ -141,9 +141,18 @@ export function ChangeList({
       }
       return
     }
-    if (isSelectAllPress(event, isApple)) {
+    if (isCommandKeyPress(event, "a", isApple)) {
       event.preventDefault()
       onStateChange(selectAllRows(rows, state))
+      return
+    }
+    if (isCommandKeyPress(event, "c", isApple)) {
+      event.preventDefault()
+      const paths = selectedIndexes.flatMap(index => {
+        const { node } = rows[index]!
+        return node.kind === "file" ? [node.change.path] : []
+      })
+      if (paths.length > 0) onCopy(paths)
       return
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -152,15 +161,6 @@ export function ChangeList({
       event.preventDefault()
       // Among several selected rows, no one row is the one to open.
       if (selectedIndexes.length === 1) onOpen(rows[selectedIndexes[0]!]!)
-      return
-    }
-    if (experimental_matchesShortcutKey(event, "c")) {
-      event.preventDefault()
-      const paths = selectedIndexes.flatMap(index => {
-        const { node } = rows[index]!
-        return node.kind === "file" ? [node.change.path] : []
-      })
-      if (paths.length > 0) onCopy(paths)
       return
     }
     if (event.key === "Escape") {
