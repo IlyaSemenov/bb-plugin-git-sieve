@@ -5,7 +5,7 @@ A tab much wider than high, such as bb's side panel in full screen, shows the li
 ## Chosen design
 
 - The tab picks the wide layout when its width is at least 1.25 times its height, and the tall one otherwise.
-- <kbd>F</kbd> in a list, or the layout toggle on the bar, switches to the other layout until another layout fits the tab, such as when the panel enters or leaves full screen; the choice stays discarded when the tab returns to its earlier shape.
+- <kbd>F</kbd> in the tab, or the layout toggle on the bar, switches to the other layout until another layout fits the tab, such as when the panel enters or leaves full screen; the choice stays discarded when the tab returns to its earlier shape.
 - Full screen is bb's own panel command, which the user binds to a key in bb; the plugin cannot run it, since the SDK's panel controller offers no full screen.
 - The lists and the diff stay mounted in both layouts: the tall one makes the wrappers of the lists and of the diff `display: contents`, so that switching keeps the focus, and the scroll of the lists and the diff where their new size allows it.
 

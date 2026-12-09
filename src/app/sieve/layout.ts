@@ -5,7 +5,7 @@ import { type RefObject, useLayoutEffect, useState } from "react"
 /** How the tab arranges the lists and the diff: tall puts the lists side by side above the diff, wide stacks them left of the diff. */
 export type Layout = "tall" | "wide"
 
-/** The key of the lists that switches the layout. */
+/** The key of the tab that switches the layout. */
 export const layoutKey = "f"
 
 /** How many times its height a tab's width must be to fit the wide layout. */

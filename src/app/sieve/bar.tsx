@@ -72,7 +72,7 @@ const toggles: readonly { option: DiffViewOption; icon: ReactNode; label: string
   { option: "lineNumbers", icon: lineNumbersGlyph, label: "Line numbers" },
 ]
 
-/** The buttons that zoom the diff, with their icons; 0 in the lists restores the size. */
+/** The buttons that zoom the diff, with their icons; 0 in the tab restores the size. */
 const zooms: readonly { zoom: Exclude<DiffZoom, "reset">; icon: string; label: string }[] = [
   { zoom: "smaller", icon: "Minus", label: "Smaller text" },
   { zoom: "larger", icon: "Plus", label: "Larger text" },
@@ -108,6 +108,7 @@ export function SieveBar({
   containerRef,
   preferences,
   commit,
+  focusTab,
 }: {
   layout: Layout
   onToggleLayout(): void
@@ -115,7 +116,16 @@ export function SieveBar({
   containerRef: RefObject<HTMLElement | null>
   preferences: Preferences
   commit: CommitAction
+  /** Called on a click of a button, which does not take the focus, to bring the focus into the tab when it is elsewhere. */
+  focusTab(): void
 }) {
+  // The focus moves on the click rather than the press, so that a press released outside the button leaves it alone.
+  const keepFocus = (event: MouseEvent) => event.preventDefault()
+  /** Returns a click handler that brings the focus into the tab and then runs `action`. */
+  const toClickHandler = (action: () => void) => () => {
+    focusTab()
+    action()
+  }
   const isHandle = layout === "tall"
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const container = containerRef.current
@@ -164,9 +174,8 @@ export function SieveBar({
                 tabIndex={-1}
                 aria-label={label}
                 aria-pressed={preferences[option]}
-                // Keeps the focus in the lists, whose keys toggle the same options.
-                onMouseDown={event => event.preventDefault()}
-                onClick={() => toggleDiffView(option)}
+                onMouseDown={keepFocus}
+                onClick={toClickHandler(() => toggleDiffView(option))}
                 className={`flex size-5 cursor-pointer items-center justify-center rounded hover:bg-state-hover ${
                   preferences[option] ? "bg-state-hover text-foreground" : "text-muted-foreground"
                 }`}
@@ -182,8 +191,8 @@ export function SieveBar({
               tabIndex={-1}
               aria-label={wideLayoutLabel}
               aria-pressed={!isHandle}
-              onMouseDown={event => event.preventDefault()}
-              onClick={onToggleLayout}
+              onMouseDown={keepFocus}
+              onClick={toClickHandler(onToggleLayout)}
               className={`flex size-5 cursor-pointer items-center justify-center rounded hover:bg-state-hover ${
                 isHandle ? "text-muted-foreground" : "bg-state-hover text-foreground"
               }`}
@@ -203,8 +212,8 @@ export function SieveBar({
                   preferences.diffFontSize ===
                   (zoom === "larger" ? diffFontSizeBounds.max : diffFontSizeBounds.min)
                 }
-                onMouseDown={event => event.preventDefault()}
-                onClick={() => zoomDiff(zoom)}
+                onMouseDown={keepFocus}
+                onClick={toClickHandler(() => zoomDiff(zoom))}
                 className="flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-state-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
               >
                 <Icon name={icon} className="size-3.5" aria-hidden />
@@ -230,8 +239,8 @@ export function SieveBar({
           tabIndex={-1}
           aria-keyshortcuts={commit.title === null ? commitKey.ariaKeyshortcuts : "Escape"}
           disabled={commit.title === null ? !commit.isEnabled : !commit.isClosable}
-          onMouseDown={event => event.preventDefault()}
-          onClick={commit.title === null ? commit.onOpen : commit.onClose}
+          onMouseDown={keepFocus}
+          onClick={toClickHandler(commit.title === null ? commit.onOpen : commit.onClose)}
           className="cursor-pointer rounded px-2 py-0.5 text-xs hover:bg-state-hover disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent"
         >
           {/* Both labels in one cell, so that the button keeps the width of the longer and a double click lands on it twice. */}

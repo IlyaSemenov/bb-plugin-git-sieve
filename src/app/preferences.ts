@@ -56,7 +56,7 @@ export type Preferences = z.infer<typeof preferencesSchema>
 /** The preferences that toggle how the diff shows. */
 export type DiffViewOption = "wrap" | "split" | "lineNumbers"
 
-/** The keys of the lists that toggle each diff view option, in lower case. */
+/** The keys of the tab that toggle each diff view option, in lower case. */
 export const diffViewKeys: Readonly<Record<DiffViewOption, string>> = {
   wrap: "w",
   split: "u",
@@ -66,7 +66,7 @@ export const diffViewKeys: Readonly<Record<DiffViewOption, string>> = {
 /** A change of the font size of the diff. */
 export type DiffZoom = "smaller" | "larger" | "reset"
 
-/** The keys of the lists that zoom the diff; Shift+= types + on most layouts, which zooms in too. */
+/** The keys of the tab that zoom the diff; Shift+= types + on most layouts, which zooms in too. */
 export const diffZoomKeys: Readonly<Record<DiffZoom, readonly string[]>> = {
   smaller: ["-"],
   larger: ["=", "+"],

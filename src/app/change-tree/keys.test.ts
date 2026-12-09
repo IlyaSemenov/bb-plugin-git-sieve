@@ -29,11 +29,9 @@ describe("toListEnterAction", () => {
   test.each([
     ["Enter", press({}), "move"],
     ["Shift+Enter", press({ shiftKey: true }), "moveAll"],
-    ["⌘Enter", press({ metaKey: true }), "commit"],
-    ["Ctrl+Enter", press({ ctrlKey: true }), "commit"],
-    ["⌘Shift+Enter", press({ metaKey: true, shiftKey: true }), "commit"],
+    ["⌘Enter", press({ metaKey: true }), null],
+    ["Ctrl+Enter", press({ ctrlKey: true }), null],
     ["Alt+Enter", press({ altKey: true }), null],
-    ["⌘Alt+Enter", press({ metaKey: true, altKey: true }), null],
     ["another key", press({ key: "a" }), null],
   ])("%s", (_, keyPress, action) => {
     expect(toListEnterAction(keyPress)).toBe(action)

@@ -11,7 +11,15 @@ import {
   type ExperimentalThreadTabProps,
   useComposer,
 } from "@get-bb/plugin-sdk/app"
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 
 import { maxSelectedPaths, type Side } from "../../contracts/changes"
 import { serverContract } from "../../contracts/server"
@@ -42,6 +50,7 @@ import { SyncBar } from "../sync/bar"
 
 import { SieveBar } from "./bar"
 import { focusElement, toSieveRootProps, useSieveFocusTarget } from "./focus"
+import { isKeyOfTarget, toTabKeyAction } from "./keys"
 import {
   chooseOtherLayout,
   type ChosenLayout,
@@ -219,6 +228,7 @@ function Sieve({
   const stagedRef = useRef<HTMLDivElement>(null)
   const listRefs = { unstaged: unstagedRef, staged: stagedRef }
   const diffRef = useRef<HTMLDivElement>(null)
+  const sieveRef = useRef<HTMLDivElement>(null)
   const layoutRef = useRef<HTMLDivElement>(null)
   const listsRef = useRef<HTMLDivElement>(null)
   const preferences = usePreferences()
@@ -339,20 +349,34 @@ function Sieve({
       onCopy={copyPath.copy}
       onMove={paths => moveChanges(side, paths)}
       onMoveAll={() => moveChanges(side, "all")}
-      onToggleView={toggleDiffView}
-      onZoomDiff={zoomDiff}
-      onToggleLayout={toggleLayout}
-      onCommit={openCommit}
-      onScrollDiff={direction => {
-        const pane = diffRef.current
-        pane?.scrollBy({ top: direction * pane.clientHeight * diffPageFraction })
-      }}
       listRef={listRefs[side]}
     />
   )
+  // Shortcuts of the whole tab, which skip a press that a list already handled or that its target takes, such as a letter typed in the commit message.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return
+    if (event.target instanceof Element && isKeyOfTarget(event.target, event.key)) return
+    const action = toTabKeyAction(event)
+    if (action === null) return
+    event.preventDefault()
+    if (action.kind === "view") toggleDiffView(action.option)
+    else if (action.kind === "zoom") zoomDiff(action.zoom)
+    else if (action.kind === "layout") toggleLayout()
+    else if (action.kind === "commit") openCommit()
+    else {
+      const pane = diffRef.current
+      pane?.scrollBy({ top: action.direction * pane.clientHeight * diffPageFraction })
+    }
+  }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Takes the focus on a click outside the lists and the controls, such as in the diff, so that the tab's shortcuts work there.
+    <div
+      ref={sieveRef}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      className="flex h-full min-h-0 flex-col outline-none"
+    >
       <SyncBar
         environmentId={environmentId}
         upstream={changes?.upstream}
@@ -414,6 +438,9 @@ function Sieve({
             key={layout}
             layout={layout}
             onToggleLayout={toggleLayout}
+            focusTab={() => {
+              if (!sieveRef.current?.contains(document.activeElement)) focusListRef.current?.()
+            }}
             containerRef={layoutRef}
             preferences={preferences}
             commit={{

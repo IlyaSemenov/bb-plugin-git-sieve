@@ -12,13 +12,12 @@ export interface ListKeyPress {
   shiftKey: boolean
 }
 
-/** What Enter does in a list: opens the commit panel, moves the selection to the other list, or moves the whole side. */
-type ListEnterAction = "commit" | "move" | "moveAll"
+/** What Enter does in a list: moves the selection to the other list, or moves the whole side. */
+type ListEnterAction = "move" | "moveAll"
 
-/** Returns what `press` does in a list: ⌘Enter or Ctrl+Enter opens the commit panel, Enter moves the selection, Shift+Enter moves the whole side; null for another key or a press with Alt. */
+/** Returns what `press` does in a list: Enter moves the selection, Shift+Enter moves the whole side; null for another key or a press with Alt, ⌘, or Ctrl, such as ⌘Enter, which the tab takes. */
 export function toListEnterAction(press: ListKeyPress): ListEnterAction | null {
-  if (press.key !== "Enter" || press.altKey) return null
-  if (press.metaKey || press.ctrlKey) return "commit"
+  if (press.key !== "Enter" || press.altKey || press.metaKey || press.ctrlKey) return null
   return press.shiftKey ? "moveAll" : "move"
 }
 

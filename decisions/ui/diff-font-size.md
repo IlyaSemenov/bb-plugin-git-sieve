@@ -1,6 +1,6 @@
 # Sizing the diff's text
 
-The bar's − and + buttons and the lists' <kbd>-</kbd>, <kbd>=</kbd>, and <kbd>0</kbd> keys set the font size of the diff, which the view preferences keep.
+The bar's − and + buttons and the tab's <kbd>-</kbd>, <kbd>=</kbd>, and <kbd>0</kbd> keys set the font size of the diff, which the view preferences keep.
 
 ## Chosen design
 

@@ -11,10 +11,8 @@ import {
   useState,
 } from "react"
 
-import { diffViewKeys, type DiffViewOption, type DiffZoom, diffZoomKeys } from "../preferences"
 import { isApple } from "../shortcuts"
 import { sieveListProps } from "../sieve/focus"
-import { layoutKey } from "../sieve/layout"
 
 import { isSelectAllPress, toListEnterAction, toRowClickAction } from "./keys"
 import { rowHeight, TreeRowView } from "./row"
@@ -44,14 +42,6 @@ const movesByKey: Readonly<Record<string, TreeMove>> = {
   End: "last",
 }
 
-/** The diff view options, which the keys of {@link diffViewKeys} toggle. */
-const viewOptions = Object.keys(diffViewKeys) as DiffViewOption[]
-
-/** The zooms of the diff by the keys that make them. */
-const zoomsByKey: Readonly<Record<string, DiffZoom>> = Object.fromEntries(
-  Object.entries(diffZoomKeys).flatMap(([zoom, keys]) => keys.map(key => [key, zoom as DiffZoom])),
-)
-
 /** How many rows to render beyond each edge of the view, so that scrolling does not reveal blank space. */
 const overscanRows = 10
 
@@ -71,8 +61,6 @@ interface ChangeListProps {
   onFocus(): void
   /** Called on Tab and Shift+Tab, which move focus to the other list. */
   onSwitch(): void
-  /** Called on Space and Page Down (1), or Shift+Space and Page Up (-1), which scroll the diff by a page. */
-  onScrollDiff(direction: 1 | -1): void
   /** Called on Esc, which leaves the lists for the thread's composer. */
   onEscape(): void
   /** Called on Enter with the paths of the selected entries, and on a double click of a file with its path, to move them to the other list. */
@@ -83,14 +71,6 @@ interface ChangeListProps {
   onOpen(row: TreeRow): void
   /** Called on C with the paths of the selected files, to copy them. */
   onCopy(paths: readonly string[]): void
-  /** Called on ⌘Enter (Ctrl+Enter on Windows and Linux), which opens the commit panel. */
-  onCommit(): void
-  /** Called on W, U, and L, which toggle how the diff shows. */
-  onToggleView(option: DiffViewOption): void
-  /** Called on -, =, and 0, which make the diff's text smaller, larger, or of the default size. */
-  onZoomDiff(zoom: DiffZoom): void
-  /** Called on F, which switches between the lists above the diff and the lists beside it. */
-  onToggleLayout(): void
   /** The focusable tree element, which the tab focuses. */
   listRef: RefObject<HTMLDivElement | null>
 }
@@ -106,16 +86,11 @@ export function ChangeList({
   isActive,
   onFocus,
   onSwitch,
-  onScrollDiff,
   onEscape,
   onMove,
   onMoveAll,
   onOpen,
   onCopy,
-  onToggleView,
-  onZoomDiff,
-  onToggleLayout,
-  onCommit,
   listRef,
 }: ChangeListProps) {
   const id = useId()
@@ -158,8 +133,7 @@ export function ChangeList({
       event.preventDefault()
       // A held key would move the entry that takes the moved one's place, and the next after it.
       if (event.repeat) return
-      if (enterAction === "commit") onCommit()
-      else if (enterAction === "moveAll") {
+      if (enterAction === "moveAll") {
         if (rows.length > 0) onMoveAll()
       } else {
         const paths = toSelectedPaths(rows, state)
@@ -189,26 +163,6 @@ export function ChangeList({
       if (paths.length > 0) onCopy(paths)
       return
     }
-    const viewOption = viewOptions.find(option =>
-      experimental_matchesShortcutKey(event, diffViewKeys[option]),
-    )
-    if (viewOption !== undefined) {
-      event.preventDefault()
-      if (!event.repeat) onToggleView(viewOption)
-      return
-    }
-    if (experimental_matchesShortcutKey(event, layoutKey)) {
-      event.preventDefault()
-      if (!event.repeat) onToggleLayout()
-      return
-    }
-    const zoom = zoomsByKey[event.key]
-    if (zoom !== undefined) {
-      event.preventDefault()
-      // Held, it zooms step by step, as editors do.
-      onZoomDiff(zoom)
-      return
-    }
     if (event.key === "Escape") {
       event.preventDefault()
       onEscape()
@@ -217,11 +171,6 @@ export function ChangeList({
     if (event.key === "Tab") {
       event.preventDefault()
       onSwitch()
-      return
-    }
-    if (event.key === " " || event.key === "PageDown" || event.key === "PageUp") {
-      event.preventDefault()
-      onScrollDiff(event.key === "PageUp" || (event.key === " " && event.shiftKey) ? -1 : 1)
       return
     }
     const move = movesByKey[event.key]

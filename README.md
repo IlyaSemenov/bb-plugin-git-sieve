@@ -56,6 +56,8 @@ Select a directory in Unstaged to see its unstaged changes, or in Staged to see 
 Select several entries to review or move them together.
 A directory in the selection selects everything in it.
 
+In a list:
+
 - <kbd>↑</kbd> <kbd>↓</kbd> select the previous or next entry.
 - <kbd>Home</kbd> <kbd>End</kbd> select the first or last entry.
 - <kbd>Shift</kbd> with <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Home</kbd> <kbd>End</kbd>, or with a click, selects the entries from where the selection started to the one it reaches.
@@ -69,16 +71,19 @@ A directory in the selection selects everything in it.
 - <kbd>Shift+Enter</kbd> in a list with entries does the same for all changes on its side, including any that appeared after the list last updated.
 - With one file alone selected, <kbd>O</kbd> opens it in a tab as it is in the working tree, not as staged.
 - <kbd>C</kbd> copies the paths of the highlighted files, one per line.
+- <kbd>Esc</kbd> moves the focus to the thread's message box.
+
+These keys also work outside the lists, such as after a click in the diff, but not while you type a commit message:
+
 - <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux) opens the [commit panel](#commit).
 - <kbd>W</kbd>, <kbd>U</kbd>, and <kbd>L</kbd> toggle line wrapping, the side-by-side view, and line numbers of the diff.
 - <kbd>-</kbd> and <kbd>=</kbd> make the diff's text smaller and larger, and <kbd>0</kbd> restores its size.
 - <kbd>F</kbd> switches between the lists above the diff and the lists beside it, until the tab turns from narrow to wide or back, such as when bb's panel enters or leaves full screen.
-- <kbd>Esc</kbd> moves the focus to the thread's message box.
 - <kbd>Space</kbd> and <kbd>Page Down</kbd> scroll the diff down by a page, <kbd>Shift+Space</kbd> and <kbd>Page Up</kbd> up.
 
 ## Commit
 
-Press <kbd>⌘Enter</kbd> in a list, or click Commit… on the bar, to commit the staged changes: the Unstaged list stays out of the commit.
+Press <kbd>⌘Enter</kbd>, or click Commit… on the bar, to commit the staged changes: the Unstaged list stays out of the commit.
 The commit panel takes the place of the diff.
 
 - Write the subject and press <kbd>Enter</kbd> to commit, or press <kbd>Tab</kbd> to write a description too and commit with <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Windows and Linux).
