@@ -92,7 +92,7 @@ export async function readFileDiff(
   if (change.kind === "untracked" && path.endsWith("/")) {
     return {
       outcome: "error",
-      path,
+      ...change,
       message: "An untracked directory, such as a nested repository, has no diff.",
     }
   }
@@ -101,12 +101,13 @@ export async function readFileDiff(
       const picker = createRenamePicker(change.origPath, path, maxDiffJsonBytes)
       await streamGit(root, args, chunk => picker.push(chunk), { signal })
       const pick = picker.end()
-      if (pick.outcome === "too_large") return { outcome: "omitted", path, reason: "too_large" }
+      if (pick.outcome === "too_large")
+        return { outcome: "omitted", ...change, reason: "too_large" }
       // git pairs the paths afresh, so another file among those it diffs could take the rename's place.
       if (pick.outcome === "missing") {
-        return { outcome: "error", path, message: "git did not show this rename on its own." }
+        return { outcome: "error", ...change, message: "git did not show this rename on its own." }
       }
-      return toPatchDiff(path, pick.patch)
+      return toPatchDiff(change, pick.patch)
     }
     const patch = await runGit(root, args, {
       signal,
@@ -116,24 +117,24 @@ export async function readFileDiff(
     })
     // A readable untracked file differs from /dev/null, so its diff is never empty, even for an empty file.
     if (change.kind === "untracked" && patch === "") {
-      return { outcome: "error", path, message: "The untracked file could not be read." }
+      return { outcome: "error", ...change, message: "The untracked file could not be read." }
     }
-    return toPatchDiff(path, patch)
+    return toPatchDiff(change, patch)
   } catch (error) {
     if (error instanceof GitOutputTooLargeError)
-      return { outcome: "omitted", path, reason: "too_large" }
-    if (error instanceof GitError) return { outcome: "error", path, message: error.message }
+      return { outcome: "omitted", ...change, reason: "too_large" }
+    if (error instanceof GitError) return { outcome: "error", ...change, message: error.message }
     throw error
   }
 }
 
-/** The diff of a file with `patch`, or its omission when the patch exceeds the JSON budget. */
-function toPatchDiff(path: string, patch: string): FileDiff {
-  const file: FileDiff = { outcome: "patch", path, patch }
+/** The diff of `change` with `patch`, or its omission when the diff exceeds the JSON budget. */
+function toPatchDiff(change: Change, patch: string): FileDiff {
+  const diff: FileDiff = { outcome: "patch", ...change, patch }
   // JSON escaping can make a patch several times larger than its bytes.
-  return measureDiff(file) > maxDiffJsonBytes
-    ? { outcome: "omitted", path, reason: "too_large" }
-    : file
+  return measureDiff(diff) > maxDiffJsonBytes
+    ? { outcome: "omitted", ...change, reason: "too_large" }
+    : diff
 }
 
 /** The bytes of JSON that a diff takes in the response. */

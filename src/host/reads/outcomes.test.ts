@@ -222,6 +222,7 @@ describe("git reads", () => {
           {
             outcome: "patch",
             path: "dir/untracked.txt",
+            kind: "untracked",
             patch: expect.stringContaining("+fresh\n"),
           },
         ],

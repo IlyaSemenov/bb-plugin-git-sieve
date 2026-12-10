@@ -77,13 +77,13 @@ export const selectedPathsSchema = z.array(z.string().min(1)).min(1).max(maxSele
 /** The changes of a move: the selected paths, or `"all"` for every change on the side, whose count no request limit bounds. */
 export const moveSelectionSchema = z.union([z.literal("all"), selectedPathsSchema])
 
-const fileDiffBase = { path: z.string(), cannotOpen: changeSchema.shape.cannotOpen }
+const { shape: changeShape } = changeSchema
 
-/** The diff of one changed file: its patch, or why there is none. */
+/** The diff of one changed file: the change, with its patch or why there is none. */
 export const fileDiffSchema = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("patch"), ...fileDiffBase, patch: z.string() }),
-  z.object({ outcome: z.literal("omitted"), ...fileDiffBase, reason: z.enum(["too_large"]) }),
-  z.object({ outcome: z.literal("error"), ...fileDiffBase, message: z.string() }),
+  z.object({ outcome: z.literal("patch"), ...changeShape, patch: z.string() }),
+  z.object({ outcome: z.literal("omitted"), ...changeShape, reason: z.enum(["too_large"]) }),
+  z.object({ outcome: z.literal("error"), ...changeShape, message: z.string() }),
 ])
 
 /** The diff of one changed file. */

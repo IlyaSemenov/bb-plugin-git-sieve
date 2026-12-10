@@ -7,7 +7,13 @@ import {
 } from "@get-bb/plugin-sdk/app"
 import { type CSSProperties, type ReactNode, useRef } from "react"
 
-import { type Diffs, type FileDiff, maxSelectedPaths, type Side } from "../contracts/changes"
+import {
+  type ChangeKind,
+  type Diffs,
+  type FileDiff,
+  maxSelectedPaths,
+  type Side,
+} from "../contracts/changes"
 import { serverContract } from "../contracts/server"
 
 import { useDiffExpansion } from "./diff-expansion"
@@ -163,7 +169,12 @@ function Files({
 /** The class of the path in a file's header: right to left, so that a long path loses its start to the ellipsis and keeps the file name. */
 const pathClass = "min-w-0 truncate text-left font-mono text-xs [direction:rtl]"
 
-/** One file's diff under a header: its path, which a click opens when the file has a working copy, and a button that copies the path. */
+/** The words before the path that a file came from, which git reports for a rename and for a copy alone. */
+function toOriginLabel(kind: ChangeKind) {
+  return kind === "copied" ? "Copied from" : "Renamed from"
+}
+
+/** One file's diff under a header: its path, which a click opens when the file has a working copy, a button that copies the path, and under them the path that a renamed or copied file came from. */
 function FileDiffView({
   source,
   file,
@@ -187,33 +198,43 @@ function FileDiffView({
   const path = <bdi dir="ltr">{file.path}</bdi>
   return (
     <div className="overflow-clip rounded-lg border border-border">
-      <div className="flex items-center gap-1.5 border-b border-border bg-surface-raised px-3 py-1.5">
-        {/* The tooltips name no keys: O and ⌘C act on the list's selection rather than on this file, such as when a directory is selected. */}
-        {canOpen ? (
-          <WithTooltip text="Open file">
+      <div className="border-b border-border bg-surface-raised px-3 py-1.5">
+        <div className="flex items-center gap-1.5">
+          {/* The tooltips name no keys: O and ⌘C act on the list's selection rather than on this file, such as when a directory is selected. */}
+          {canOpen ? (
+            <WithTooltip text="Open file">
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => headers.opener.open(file.path)}
+                className={`${pathClass} cursor-pointer text-file-accent hover:underline`}
+              >
+                {path}
+              </button>
+            </WithTooltip>
+          ) : (
+            <span className={pathClass}>{path}</span>
+          )}
+          <WithTooltip text="Copy file path">
             <button
               type="button"
               tabIndex={-1}
-              onClick={() => headers.opener.open(file.path)}
-              className={`${pathClass} cursor-pointer text-file-accent hover:underline`}
+              aria-label={isCopied ? "Copied" : "Copy file path"}
+              onClick={() => headers.onCopy([file.path])}
+              className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-state-hover hover:text-foreground"
             >
-              {path}
+              <Icon name={isCopied ? "Check" : "Copy"} className="size-3.5" aria-hidden />
             </button>
           </WithTooltip>
-        ) : (
-          <span className={pathClass}>{path}</span>
+        </div>
+        {/* The original path wraps on a line of its own, so that its directories stay visible in a narrow panel. */}
+        {file.origPath !== undefined && (
+          <div className="text-[11px] wrap-anywhere text-muted-foreground">
+            {/* Fainter than the path, so that the words do not read as a part of it. */}
+            <span className="text-subtle-foreground/65">{toOriginLabel(file.kind)}</span>{" "}
+            <span className="font-mono">{file.origPath}</span>
+          </div>
         )}
-        <WithTooltip text="Copy file path">
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={isCopied ? "Copied" : "Copy file path"}
-            onClick={() => headers.onCopy([file.path])}
-            className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-state-hover hover:text-foreground"
-          >
-            <Icon name={isCopied ? "Check" : "Copy"} className="size-3.5" aria-hidden />
-          </button>
-        </WithTooltip>
       </div>
       {file.outcome === "patch" ? (
         <div {...expansion.handlers}>

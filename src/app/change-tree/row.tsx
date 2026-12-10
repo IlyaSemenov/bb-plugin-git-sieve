@@ -85,8 +85,8 @@ export function TreeRowView({
   onToggle,
   onMove,
 }: TreeRowViewProps) {
-  // On the accent background of a focused tree, the chevron and secondary text take the row's text color.
-  const detailColorClass = isHighlighted
+  // On the accent background of a focused tree, the chevron takes the row's text color.
+  const chevronColorClass = isHighlighted
     ? "text-muted-foreground group-focus/tree:text-inherit"
     : "text-muted-foreground"
   return (
@@ -123,7 +123,7 @@ export function TreeRowView({
               event.stopPropagation()
               onToggle()
             }}
-            className={`flex size-4 shrink-0 items-center justify-center ${detailColorClass}`}
+            className={`flex size-4 shrink-0 items-center justify-center ${chevronColorClass}`}
           >
             <Icon
               name={isCollapsed ? "ChevronRight" : "ChevronDown"}
@@ -136,10 +136,8 @@ export function TreeRowView({
       ) : (
         <>
           <StatusBadge kind={node.change.kind} />
+          {/* The path that a renamed file came from shows in its diff: here it would take the width of a narrow list from the name. */}
           <span className="ml-1 truncate">{node.name}</span>
-          {node.change.origPath !== undefined && (
-            <span className={`ml-1.5 truncate ${detailColorClass}`}>← {node.change.origPath}</span>
-          )}
         </>
       )}
     </div>
