@@ -10,6 +10,7 @@ import { type CSSProperties, type ReactNode, useRef } from "react"
 import { type Diffs, type FileDiff, maxSelectedPaths, type Side } from "../contracts/changes"
 import { serverContract } from "../contracts/server"
 
+import { useDiffExpansion } from "./diff-expansion"
 import type { FileOpener } from "./open-file"
 import { defaultDiffFontSize, type Preferences } from "./preferences"
 import { WithTooltip } from "./with-tooltip"
@@ -48,6 +49,9 @@ function toDiffFontStyle(size: number) {
 const zoomedDiffClass =
   "**:[--diffs-font-size:var(--git-sieve-diff-font-size)]! **:[--diffs-line-height:var(--git-sieve-diff-line-height)]!"
 
+/** The environment and the list that the diffs come from, and whether to read their files, for expanding them. */
+type DiffSource = Pick<DiffPaneProps, "environmentId" | "side" | "enabled">
+
 /** The actions of a file's header, and the paths that were just copied, which their headers mark. */
 interface FileHeaderActions {
   opener: FileOpener
@@ -69,7 +73,9 @@ export function DiffPane({ environmentId, side, paths, enabled, view, headers }:
     input: { environmentId, side, paths: [...paths] },
     enabled: enabled && isSendable,
   })
+  // Also the key of the shown files, so that a file expanded in one list starts collapsed in the other.
   const listKey = `${environmentId}\0${side}`
+  const source = { environmentId, side, enabled }
   const last = useRef<{ listKey: string; data: NonNullable<typeof query.data> } | null>(null)
   if (query.data !== undefined) last.current = { listKey, data: query.data }
 
@@ -85,11 +91,23 @@ export function DiffPane({ environmentId, side, paths, enabled, view, headers }:
     if (previous === undefined || previous.outcome === "not_applicable") {
       return <Message>Loading…</Message>
     }
-    return <Files diffs={previous} isStale refreshError={null} view={view} headers={headers} />
+    return (
+      <Files
+        key={listKey}
+        source={source}
+        diffs={previous}
+        isStale
+        refreshError={null}
+        view={view}
+        headers={headers}
+      />
+    )
   }
   if (query.data.outcome === "not_applicable") return <Message>{query.data.message}</Message>
   return (
     <Files
+      key={listKey}
+      source={source}
       diffs={query.data}
       isStale={false}
       refreshError={query.error === null ? null : query.error.message}
@@ -100,12 +118,14 @@ export function DiffPane({ environmentId, side, paths, enabled, view, headers }:
 }
 
 function Files({
+  source,
   diffs,
   isStale,
   refreshError,
   view,
   headers,
 }: {
+  source: DiffSource
   diffs: Diffs
   isStale: boolean
   refreshError: string | null
@@ -124,6 +144,7 @@ function Files({
       {diffs.files.map(file => (
         <FileDiffView
           key={file.path}
+          source={source}
           file={file}
           canOpen={headers.opener.canOpen(file)}
           view={view}
@@ -144,16 +165,23 @@ const pathClass = "min-w-0 truncate text-left font-mono text-xs [direction:rtl]"
 
 /** One file's diff under a header: its path, which a click opens when the file has a working copy, and a button that copies the path. */
 function FileDiffView({
+  source,
   file,
   canOpen,
   view,
   headers,
 }: {
+  source: DiffSource
   file: FileDiff
   canOpen: boolean
   view: DiffView
   headers: FileHeaderActions
 }) {
+  const expansion = useDiffExpansion({
+    ...source,
+    path: file.path,
+    patch: file.outcome === "patch" ? file.patch : null,
+  })
   const isCopied = headers.copiedPaths.has(file.path)
   // `bdi dir="ltr"` keeps the path left to right inside the right-to-left element of `pathClass`.
   const path = <bdi dir="ltr">{file.path}</bdi>
@@ -188,14 +216,17 @@ function FileDiffView({
         </WithTooltip>
       </div>
       {file.outcome === "patch" ? (
-        <Diff
-          patch={file.patch}
-          path={file.path}
-          view={view.split ? "split" : "unified"}
-          overflow={view.wrap ? "wrap" : "scroll"}
-          showLineNumbers={view.lineNumbers}
-          className={view.diffFontSize === defaultDiffFontSize ? undefined : zoomedDiffClass}
-        />
+        <div {...expansion.handlers}>
+          <Diff
+            patch={file.patch}
+            path={file.path}
+            view={view.split ? "split" : "unified"}
+            overflow={view.wrap ? "wrap" : "scroll"}
+            showLineNumbers={view.lineNumbers}
+            experimental_fullFileContents={expansion.texts}
+            className={view.diffFontSize === defaultDiffFontSize ? undefined : zoomedDiffClass}
+          />
+        </div>
       ) : file.outcome === "omitted" ? (
         <p className="px-3 py-2 text-xs text-muted-foreground">The diff is too large to show.</p>
       ) : (

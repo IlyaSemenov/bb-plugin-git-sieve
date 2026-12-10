@@ -18,6 +18,8 @@ const diffOptions = [
   "--no-color",
   "--no-ext-diff",
   "--no-textconv",
+  // Whole hashes, by which `toPatchRevision` tells revisions apart.
+  "--full-index",
   "--src-prefix=a/",
   "--dst-prefix=b/",
 ]
@@ -41,8 +43,11 @@ function toPathspecs(change: Change) {
     : [literal(change.path), `:(top,literal,exclude)${change.path}/`]
 }
 
+/** How much of a file its diff shows: its changes with the usual lines around them, or the whole file. */
+type DiffExtent = "changes" | "whole"
+
 /** The git arguments that print the diff of `change` on `side`. */
-function toDiffArgs(side: Side, change: Change) {
+function toDiffArgs(side: Side, change: Change, extent: DiffExtent) {
   if (change.kind === "untracked") {
     // `git diff --no-index` reads standard input for the operand `-`, even after `--`.
     return [
@@ -58,11 +63,16 @@ function toDiffArgs(side: Side, change: Change) {
     // Prints paths with non-ASCII letters as they are, so that `createRenamePicker` finds a rename by its paths.
     "-c",
     "core.quotePath=false",
+    // Prints an empty unmodified line with its space, without which bb's diff does not match it with the file's text.
+    "-c",
+    "diff.suppressBlankEmpty=false",
     "diff",
     ...(side === "staged" ? ["--cached"] : []),
     // Detects the rename that the status reported, so the patch shows it rather than a deletion and an addition.
     ...(change.kind === "renamed" ? ["-M"] : []),
     ...diffOptions,
+    // More lines than a diff within the budget can have, since each takes at least a byte.
+    ...(extent === "whole" ? [`--unified=${maxDiffJsonBytes}`] : []),
     "--",
     // A copy's own diff is its addition: with its source in the pathspec, git would also print the source's unrelated changes.
     ...toPathspecs(change),
@@ -70,13 +80,14 @@ function toDiffArgs(side: Side, change: Change) {
 }
 
 /** Reads the diff of one change. */
-async function readFileDiff(
+export async function readFileDiff(
   root: string,
   side: Side,
   change: Change,
-  signal?: AbortSignal,
+  { extent = "changes", signal }: { extent?: DiffExtent; signal?: AbortSignal } = {},
 ): Promise<FileDiff> {
   const { path } = change
+  const args = toDiffArgs(side, change, extent)
   // git lists an untracked directory, such as a nested repository, with a trailing slash, and cannot diff it.
   if (change.kind === "untracked" && path.endsWith("/")) {
     return {
@@ -88,7 +99,7 @@ async function readFileDiff(
   try {
     if (isRename(change)) {
       const picker = createRenamePicker(change.origPath, path, maxDiffJsonBytes)
-      await streamGit(root, toDiffArgs(side, change), chunk => picker.push(chunk), { signal })
+      await streamGit(root, args, chunk => picker.push(chunk), { signal })
       const pick = picker.end()
       if (pick.outcome === "too_large") return { outcome: "omitted", path, reason: "too_large" }
       // git pairs the paths afresh, so another file among those it diffs could take the rename's place.
@@ -97,7 +108,7 @@ async function readFileDiff(
       }
       return toPatchDiff(path, pick.patch)
     }
-    const patch = await runGit(root, toDiffArgs(side, change), {
+    const patch = await runGit(root, args, {
       signal,
       // `git diff --no-index` exits with 1 both when the files differ and when it cannot read one.
       okExitCodes: change.kind === "untracked" ? [0, 1] : [0],
@@ -150,7 +161,7 @@ export async function readDiffs(
       // Changes start in order, so once the read diffs exceed the budget, every unstarted change comes after the one that crosses it.
       while (next < changes.length && readBytes <= maxDiffJsonBytes) {
         const index = next++
-        const file = await readFileDiff(root, side, changes[index]!, signal)
+        const file = await readFileDiff(root, side, changes[index]!, { signal })
         results[index] = file
         readBytes += measureDiff(file)
       }

@@ -6,6 +6,7 @@ import { findRepositoryRoot, runGit } from "../git"
 import { readPushTarget, readRemotes } from "../remotes"
 
 import { readDiffs } from "./diff"
+import { readFileTexts } from "./file-texts"
 import { selectChanges } from "./selection"
 import { type ParsedStatus, readStatus } from "./status"
 import { findUnopenableFiles, markUnopenableFiles } from "./working-files"
@@ -103,4 +104,21 @@ export async function readDiffsOutcome(
     ),
     truncated: diffs.truncated || incomplete,
   }
+}
+
+/** Reads the whole text of both sides of the change on `side` at `path` of the repository that contains `cwd`. */
+export async function readFileTextsOutcome(
+  cwd: string,
+  side: Side,
+  path: string,
+  signal?: AbortSignal,
+) {
+  const root = await findRepositoryRoot(cwd, signal)
+  if (root === null) return { outcome: "not_git_repo" as const }
+  const status = await readStatus(root, { signal })
+  const change = status[side].find(listed => listed.path === path)
+  if (change === undefined) {
+    return { outcome: "unavailable" as const, message: `This file has no ${side} changes anymore.` }
+  }
+  return await readFileTexts(root, side, change, signal)
 }

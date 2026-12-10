@@ -74,6 +74,20 @@ describe("createGitHandlers", () => {
     )
   })
 
+  test("reads the texts of a file on the environment's host and directory", async () => {
+    const result = { outcome: "unavailable" as const, message: "The file is too large." }
+    const call = vi.fn(async () => result)
+    const handlers = createHandlers(call as never)
+    expect(
+      await handlers.fileTexts({ environmentId: "local", side: "staged", path: "a" }, context),
+    ).toEqual(result)
+    expect(call).toHaveBeenCalledWith(
+      "fileTexts",
+      { cwd: "/Users/user/local", side: "staged", path: "a" },
+      { hostId: "host_local", signal: context.experimental_signal },
+    )
+  })
+
   test("moves changes on the environment's host and refreshes its changes", async () => {
     const call = vi.fn(async () => ({ outcome: "moved" as const }))
     const invalidate = vi.fn()

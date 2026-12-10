@@ -4,7 +4,9 @@ import { defineRpcContract } from "@get-bb/plugin-sdk"
 import * as z from "zod"
 
 import {
+  changeSchema,
   diffsSchema,
+  fileTextsResultSchema,
   moveFailedSchema,
   moveSelectionSchema,
   selectedPathsSchema,
@@ -63,6 +65,16 @@ export const serverContract = defineRpcContract({
       diffsSchema.extend({ outcome: z.literal("available") }),
       notApplicableSchema,
     ]),
+    tags: ({ environmentId }) => [toChangesTag(environmentId)],
+  },
+  /** Reads the whole text of both sides of the changed file at `path`, so that its diff can expand its unmodified lines. */
+  fileTexts: {
+    input: z.object({
+      environmentId: environmentIdSchema,
+      side: sideSchema,
+      path: changeSchema.shape.path,
+    }),
+    output: z.union([fileTextsResultSchema, notApplicableSchema]),
     tags: ({ environmentId }) => [toChangesTag(environmentId)],
   },
   /** Moves the changes on `side` at `paths`, or all of them, to the other side: stages unstaged changes, or unstages staged ones. */

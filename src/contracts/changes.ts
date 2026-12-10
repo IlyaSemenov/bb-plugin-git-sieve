@@ -103,5 +103,22 @@ export const diffsSchema = z.object({
 /** The diffs of the selected changes. */
 export type Diffs = z.infer<typeof diffsSchema>
 
+/** One side of a changed file, as bb's diff takes it: its path on that side and its whole text. */
+const fileTextSchema = z.object({ path: z.string(), content: z.string() })
+
+/** The result of reading the whole text of both sides of a changed file, as git compares them: the texts, or why there are none, such as for a file that is too large. */
+export const fileTextsResultSchema = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("available"),
+    texts: z.object({ old: fileTextSchema, new: fileTextSchema }),
+    /** The revision of the patch that the texts belong to, as `toPatchRevision` returns it. */
+    revision: z.string(),
+  }),
+  z.object({ outcome: z.literal("unavailable"), message: z.string() }),
+])
+
+/** The result of reading the texts of a changed file. */
+export type FileTextsResult = z.infer<typeof fileTextsResultSchema>
+
 /** A move of changes between the sides that git refused, such as while another git command holds the index locked. */
 export const moveFailedSchema = z.object({ outcome: z.literal("failed"), message: z.string() })
