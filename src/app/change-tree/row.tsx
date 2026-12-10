@@ -1,7 +1,7 @@
 // One row of a change tree: a directory with its chevron, or a file with its status badge.
 
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app"
-import type { MouseEvent } from "react"
+import type { MouseEvent, ReactNode } from "react"
 
 import type { ChangeKind } from "../../contracts/changes"
 import { WithTooltip } from "../with-tooltip"
@@ -9,8 +9,24 @@ import { WithTooltip } from "../with-tooltip"
 import { isPlainClick } from "./keys"
 import type { TreeRow } from "./tree"
 
+/** A right arrow for the badge of a renamed file, as heavy as the letters of the other badges, which the thin strokes of bb's arrow icons are not at this size. */
+const renamedGlyph = (
+  <svg
+    viewBox="0 0 10 10"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.5}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="size-2.5"
+    aria-hidden
+  >
+    <path d="M1.5 5h7M5.5 2l3 3-3 3" />
+  </svg>
+)
+
 /** The glyph, colors, and description of a file row's status badge. */
-const kindBadges: Record<ChangeKind, { glyph: string; className: string; label: string }> = {
+const kindBadges: Record<ChangeKind, { glyph: ReactNode; className: string; label: string }> = {
   added: { glyph: "+", className: "bg-diff-added text-primary-foreground", label: "Added" },
   untracked: { glyph: "+", className: "bg-diff-added text-primary-foreground", label: "Untracked" },
   copied: { glyph: "C", className: "bg-diff-added text-primary-foreground", label: "Copied" },
@@ -21,7 +37,12 @@ const kindBadges: Record<ChangeKind, { glyph: string; className: string; label: 
     className: "bg-warning-text text-primary-foreground",
     label: "Type changed",
   },
-  renamed: { glyph: "R", className: "bg-file-accent text-primary-foreground", label: "Renamed" },
+  // bb's purple rather than the accent color, in which the badge would vanish on a highlighted row of the focused list.
+  renamed: {
+    glyph: renamedGlyph,
+    className: "bg-pr-merged text-primary-foreground",
+    label: "Renamed",
+  },
   deleted: { glyph: "−", className: "bg-diff-removed text-primary-foreground", label: "Deleted" },
   conflicted: {
     glyph: "!",
