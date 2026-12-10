@@ -1,6 +1,6 @@
 # Checking the working files that Open needs
 
-O and the Open button of a diff header open a changed file only when it is a regular file of the thread's workspace.
+<kbd>O</kbd> and the path in a diff header open a changed file only when it is a regular file of the thread's workspace.
 
 ## Chosen design
 

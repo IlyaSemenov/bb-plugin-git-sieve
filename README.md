@@ -39,7 +39,7 @@ With the lists above the diff, the tab has these parts:
 - **Bar** between the lists and the diff: drag it to resize them, or double-click it to restore their sizes.
   Its buttons on the left toggle line wrapping, the side-by-side view, and line numbers of the diff, put the lists beside the diff, and make the diff's text smaller or larger.
   Its Commit… button on the right, under the Staged list, opens the [commit panel](#commit).
-- **Diff**, bottom: the changes of the highlighted files and directories, each file under its path; click the path to copy it, or the Open icon beside it to open the file in a tab.
+- **Diff**, bottom: the changes of the highlighted files and directories, each file under its path; click the path to open the file in a tab, or the Copy icon beside it to copy the path.
 
 In a wide tab, such as bb's side panel in full screen, Unstaged stacks above Staged on the left, and the bar and the diff take the rest of the width.
 Drag the border between the lists and the diff to resize them, or double-click it to restore their sizes.

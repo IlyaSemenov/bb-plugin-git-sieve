@@ -139,7 +139,10 @@ function Files({
   )
 }
 
-/** One file's diff under a header like that of bb's file preview: its path, which a click copies, and an Open button when the file has a working copy. */
+/** The class of the path in a file's header: right to left, so that a long path loses its start to the ellipsis and keeps the file name. */
+const pathClass = "min-w-0 truncate text-left font-mono text-xs [direction:rtl]"
+
+/** One file's diff under a header: its path, which a click opens when the file has a working copy, and a button that copies the path. */
 function FileDiffView({
   file,
   canOpen,
@@ -152,40 +155,37 @@ function FileDiffView({
   headers: FileHeaderActions
 }) {
   const isCopied = headers.copiedPaths.has(file.path)
+  // `bdi dir="ltr"` keeps the path left to right inside the right-to-left element of `pathClass`.
+  const path = <bdi dir="ltr">{file.path}</bdi>
   return (
     <div className="overflow-clip rounded-lg border border-border">
       <div className="flex items-center gap-1.5 border-b border-border bg-surface-raised px-3 py-1.5">
-        <Icon
-          name={isCopied ? "Check" : "File"}
-          className={`size-3.5 shrink-0 ${isCopied ? "text-file-accent" : "text-muted-foreground"}`}
-          aria-hidden
-        />
-        {/* Without C, the key of the list, which acts on the list's selection rather than on this file, such as when a directory is selected. */}
+        {/* The tooltips name no keys: O and ⌘C act on the list's selection rather than on this file, such as when a directory is selected. */}
+        {canOpen ? (
+          <WithTooltip text="Open file">
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => headers.opener.open(file.path)}
+              className={`${pathClass} cursor-pointer text-file-accent hover:underline`}
+            >
+              {path}
+            </button>
+          </WithTooltip>
+        ) : (
+          <span className={pathClass}>{path}</span>
+        )}
         <WithTooltip text="Copy file path">
           <button
             type="button"
             tabIndex={-1}
+            aria-label={isCopied ? "Copied" : "Copy file path"}
             onClick={() => headers.onCopy([file.path])}
-            // Right to left, so that a long path loses its start to the ellipsis and keeps the file name; `bdi dir="ltr"` keeps the path itself left to right.
-            className="min-w-0 cursor-pointer truncate text-left font-mono text-xs text-file-accent [direction:rtl] hover:underline"
+            className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-state-hover hover:text-foreground"
           >
-            <bdi dir="ltr">{file.path}</bdi>
+            <Icon name={isCopied ? "Check" : "Copy"} className="size-3.5" aria-hidden />
           </button>
         </WithTooltip>
-        {isCopied && <span className="shrink-0 text-xs text-muted-foreground">Copied</span>}
-        {canOpen && (
-          <WithTooltip text="Open">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Open"
-              onClick={() => headers.opener.open(file.path)}
-              className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-state-hover hover:text-foreground"
-            >
-              <Icon name="ExternalLink" className="size-3.5" aria-hidden />
-            </button>
-          </WithTooltip>
-        )}
       </div>
       {file.outcome === "patch" ? (
         <Diff
